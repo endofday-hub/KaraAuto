@@ -64,4 +64,19 @@ class PronunciationTest {
         assertNotNull(enPron)
         assertEquals("saranghae tonight", enPron!!.translatedLines[0])
     }
+
+    @Test
+    fun keepsEnglishAsIsInJapaneseSongsForHangulPronunciation() {
+        val jpop = listOf(
+            LyricLine(0L, "うちで歌おう 悲しみの向こう"),
+            LyricLine(2000L, "愛してるよ Tonight"),
+            LyricLine(4000L, "Stay with me")
+        )
+        val koPron = LyricsPronunciation.convertLines(null, jpop, LyricsPronunciation.MODE_PRON_KO)
+        assertNotNull(koPron)
+        assertEquals("ja", koPron!!.detectedLanguage)
+        assertTrue("Expected Hangul reading, got: ${koPron.translatedLines[0]}", koPron.translatedLines[0].contains("우치데"))
+        assertTrue("Expected English preserved in mixed line, got: ${koPron.translatedLines[1]}", koPron.translatedLines[1].endsWith("Tonight"))
+        assertEquals("", koPron.translatedLines[2])
+    }
 }

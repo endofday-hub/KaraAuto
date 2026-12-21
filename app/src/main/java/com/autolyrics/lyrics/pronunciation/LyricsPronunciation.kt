@@ -33,13 +33,16 @@ object LyricsPronunciation {
         if (lines.isEmpty()) return null
         if (mode != MODE_PRON_KO && mode != MODE_PRON_EN) return null
 
+        val detected = detectPrimaryScript(lines)
+        val keepEnglishAsIs = (mode == MODE_PRON_KO && detected == "ja")
+
         val converted = lines.map { line ->
             val raw = line.text.trim()
             if (raw.isBlank() || raw == "♪") {
                 ""
             } else {
                 val result = when (mode) {
-                    MODE_PRON_KO -> toHangulPronunciation(raw, context)
+                    MODE_PRON_KO -> toHangulPronunciation(raw, context, keepEnglishAsIs = keepEnglishAsIs)
                     MODE_PRON_EN -> toEnglishPronunciation(raw)
                     else -> ""
                 }.trim()
@@ -50,7 +53,6 @@ object LyricsPronunciation {
         if (converted.all { it.isBlank() }) return null
 
         val label = if (mode == MODE_PRON_KO) "한글발음" else "영문발음"
-        val detected = detectPrimaryScript(lines)
         return TranslationResult(
             translatedLines = converted,
             detectedLanguage = detected,
@@ -58,7 +60,11 @@ object LyricsPronunciation {
         )
     }
 
-    internal fun toHangulPronunciation(text: String, context: Context? = null): String {
+    internal fun toHangulPronunciation(
+        text: String,
+        context: Context? = null,
+        keepEnglishAsIs: Boolean = false
+    ): String {
         val hasJapanese = text.any(JAPANESE_CHAR)
         val hasLatin = text.any(LATIN_CHAR)
         if (!hasJapanese && !hasLatin) return ""
@@ -67,10 +73,10 @@ object LyricsPronunciation {
             return JapaneseTransliterator.toHangul(text)
         }
         if (hasLatin && !hasJapanese) {
-            return EnglishToHangul.convert(text, context)
+            return if (keepEnglishAsIs) "" else EnglishToHangul.convert(text, context)
         }
 
-        // Mixed line: split into Japanese vs non-Japanese segments so English & Japanese both convert cleanly
+        // Mixed line: convert Japanese to Hangul; keep English as-is inside Japanese songs
         val sb = StringBuilder()
         var i = 0
         while (i < text.length) {
@@ -84,7 +90,8 @@ object LyricsPronunciation {
                 LATIN_CHAR(ch) -> {
                     val start = i
                     while (i < text.length && (LATIN_CHAR(text[i]) || text[i] == '\'')) i++
-                    sb.append(EnglishToHangul.convert(text.substring(start, i), context))
+                    val segment = text.substring(start, i)
+                    sb.append(if (keepEnglishAsIs) segment else EnglishToHangul.convert(segment, context))
                 }
                 else -> {
                     sb.append(ch)
@@ -128,7 +135,7 @@ object LyricsPronunciation {
         var ko = 0
         var ja = 0
         var en = 0
-        for (line in lines.take(15)) {
+        for (line in lines.take(25)) {
             for (ch in line.text) {
                 when {
                     HANGUL_CHAR(ch) -> ko++
@@ -138,7 +145,7 @@ object LyricsPronunciation {
             }
         }
         return when {
-            ja >= ko && ja >= en && ja > 0 -> "ja"
+            ja > 0 && ja >= ko && (ja * 3 >= en || ja >= 10) -> "ja"
             ko >= ja && ko >= en && ko > 0 -> "ko"
             en > 0 -> "en"
             else -> "auto"
