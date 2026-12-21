@@ -9,6 +9,11 @@ Built for **Android Auto glanceability**, reliable **Next/Previous transport con
 
 > *Note: The image above is a layout preview mockup rendered from the actual XML layouts and `LyricsBitmapRenderer` dimensions/colors, not a live head-unit screenshot.*
 
+## Download
+
+- **Latest APK (Auto-updated on push)**: [Download `karaauto-latest.apk`](https://github.com/endofday-hub/KaraAuto/releases/download/latest/karaauto-latest.apk)
+- **All Releases**: [GitHub Releases](https://github.com/endofday-hub/KaraAuto/releases) (`v2.1.0` and newer)
+
 ---
 
 ## Key Improvements Over Upstream

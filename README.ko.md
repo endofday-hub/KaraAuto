@@ -9,6 +9,11 @@
 
 > *참고: 위 이미지는 실제 XML 레이아웃과 `LyricsBitmapRenderer` 수치·색상 기반으로 렌더링한 UI 미리보기 목업이며, 실기기/차량 헤드유닛 촬영본이 아닙니다.*
 
+## 다운로드
+
+- **최신 APK (푸시 시 자동 업데이트)**: [`karaauto-latest.apk` 다운로드](https://github.com/endofday-hub/KaraAuto/releases/download/latest/karaauto-latest.apk)
+- **전체 릴리즈 목록**: [GitHub Releases](https://github.com/endofday-hub/KaraAuto/releases) (`v2.1.0` 등)
+
 ---
 
 ## 기존 프로젝트 대비 주요 개선 사항
