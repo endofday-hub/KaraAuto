@@ -43,7 +43,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
 
     private var aaKaraokeEnabled = true
     private var aaOffsetMs = 0L
-    private var aaDisplayMode = DISPLAY_MODE_ART_OVERLAY
+    private var aaDisplayMode = DISPLAY_MODE_TITLE_SWAP
     private var aaShowHeader = true
     private var aaWindowSize = DEFAULT_WINDOW_SIZE
 
@@ -69,7 +69,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
                     forceRefresh()
                 }
                 PREF_DISPLAY_MODE -> {
-                    aaDisplayMode = sp.getString(key, DISPLAY_MODE_ART_OVERLAY) ?: DISPLAY_MODE_ART_OVERLAY
+                    aaDisplayMode = sp.getString(key, DISPLAY_MODE_TITLE_SWAP) ?: DISPLAY_MODE_TITLE_SWAP
                     LyricsBitmapRenderer.resetCache()
                     forceRefresh()
                 }
@@ -85,7 +85,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
         }
 
     companion object {
-        const val PREF_DISPLAY_MODE = "aa_display_mode"
+        const val PREF_DISPLAY_MODE = "aa_display_mode_v2"
         const val PREF_SHOW_HEADER = "aa_show_header"
         const val PREF_WINDOW_SIZE = "aa_window_size"
 
@@ -117,7 +117,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
         val prefs = getSharedPreferences("auto_lyrics_prefs", MODE_PRIVATE)
         aaKaraokeEnabled = prefs.getBoolean("aa_karaoke_enabled", true)
         aaOffsetMs = prefs.getLong("aa_offset_ms", 0L)
-        aaDisplayMode = prefs.getString(PREF_DISPLAY_MODE, DISPLAY_MODE_ART_OVERLAY) ?: DISPLAY_MODE_ART_OVERLAY
+        aaDisplayMode = prefs.getString(PREF_DISPLAY_MODE, DISPLAY_MODE_TITLE_SWAP) ?: DISPLAY_MODE_TITLE_SWAP
         aaShowHeader = prefs.getBoolean(PREF_SHOW_HEADER, true)
         aaWindowSize = prefs.getInt(PREF_WINDOW_SIZE, DEFAULT_WINDOW_SIZE).coerceIn(3, 7)
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)

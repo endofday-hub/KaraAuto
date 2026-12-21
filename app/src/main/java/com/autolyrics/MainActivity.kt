@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity() {
     private var lyricsFontSizeSp = DEFAULT_FONT_SIZE_SP
     private var lyricsFontFamily = "sans-serif"
     private var aaOffsetMs = 0L
-    private var aaDisplayMode = LyricsBrowserService.DISPLAY_MODE_ART_OVERLAY
+    private var aaDisplayMode = LyricsBrowserService.DISPLAY_MODE_TITLE_SWAP
     private var providerPreset = LyricsAggregator.PRESET_KOREAN_FIRST
     private var subtitleMode = LyricsPronunciation.MODE_TRANSLATE
     private var translationTargetLang = "ko"
@@ -176,7 +176,7 @@ class MainActivity : AppCompatActivity() {
 
         // Font settings
         tvFontSize = findViewById(R.id.tv_font_size)
-        lyricsFontSizeSp = prefs.getInt("lyrics_font_size", DEFAULT_FONT_SIZE_SP)
+        lyricsFontSizeSp = prefs.getInt("lyrics_font_size_v2", DEFAULT_FONT_SIZE_SP)
             .coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)
         lyricsFontFamily = prefs.getString("lyrics_font_family", "sans-serif") ?: "sans-serif"
         applyFontSettings()
@@ -208,8 +208,8 @@ class MainActivity : AppCompatActivity() {
         // Android Auto display mode & toggles
         aaDisplayMode = prefs.getString(
             LyricsBrowserService.PREF_DISPLAY_MODE,
-            LyricsBrowserService.DISPLAY_MODE_ART_OVERLAY
-        ) ?: LyricsBrowserService.DISPLAY_MODE_ART_OVERLAY
+            LyricsBrowserService.DISPLAY_MODE_TITLE_SWAP
+        ) ?: LyricsBrowserService.DISPLAY_MODE_TITLE_SWAP
         aaModeButtons[LyricsBrowserService.DISPLAY_MODE_ART_OVERLAY] = findViewById(R.id.btn_aa_mode_art)
         aaModeButtons[LyricsBrowserService.DISPLAY_MODE_TITLE_SWAP] = findViewById(R.id.btn_aa_mode_title)
         aaModeButtons[LyricsBrowserService.DISPLAY_MODE_CLASSIC] = findViewById(R.id.btn_aa_mode_classic)
@@ -539,12 +539,12 @@ class MainActivity : AppCompatActivity() {
                     if (wi < line.words.size - 1) ssb.append(" ")
                 }
                 ssb.setSpan(StyleSpan(Typeface.BOLD), lineStart, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                ssb.setSpan(RelativeSizeSpan(1.35f), lineStart, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                ssb.setSpan(RelativeSizeSpan(1.45f), lineStart, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             } else {
                 ssb.append(line.text)
                 if (isCurrentLine) {
                     ssb.setSpan(StyleSpan(Typeface.BOLD), lineStart, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    ssb.setSpan(RelativeSizeSpan(1.35f), lineStart, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    ssb.setSpan(RelativeSizeSpan(1.45f), lineStart, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     ssb.setSpan(ForegroundColorSpan(Color.WHITE), lineStart, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
@@ -698,7 +698,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun saveFontSettings() {
         prefs.edit()
-            .putInt("lyrics_font_size", lyricsFontSizeSp)
+            .putInt("lyrics_font_size_v2", lyricsFontSizeSp)
             .putString("lyrics_font_family", lyricsFontFamily)
             .apply()
     }
@@ -843,9 +843,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val DEFAULT_FONT_SIZE_SP = 22
-        private const val MIN_FONT_SIZE_SP = 14
-        private const val MAX_FONT_SIZE_SP = 42
+        private const val DEFAULT_FONT_SIZE_SP = 28
+        private const val MIN_FONT_SIZE_SP = 16
+        private const val MAX_FONT_SIZE_SP = 52
 
         private val DEFAULT_BG = Color.parseColor("#121212")
         private val DEFAULT_APP_BAR = Color.parseColor("#1E1E2E")
