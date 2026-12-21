@@ -2,6 +2,7 @@ package com.autolyrics.lyrics.provider
 
 import android.content.SharedPreferences
 import com.autolyrics.lyrics.LrcParser
+import com.autolyrics.lyrics.MetadataCleaner
 import com.autolyrics.model.LyricLine
 import com.autolyrics.model.LyricWord
 import com.autolyrics.model.LyricsStatus
@@ -194,7 +195,7 @@ class MusixmatchProvider(
                     MacroStatus.CAPTCHA -> MacroCallResult.Blocked
                     MacroStatus.RENEW_TOKEN -> MacroCallResult.TokenExpired
                     MacroStatus.OK -> {
-                        val parsed = parseMacroResponse(body)
+                        val parsed = parseMacroResponse(body, title, artist, durationSec)
                         if (parsed != null) MacroCallResult.Found(parsed) else MacroCallResult.NotFound
                     }
                 }
@@ -242,13 +243,44 @@ class MusixmatchProvider(
             }
         }
 
-        internal fun parseMacroResponse(rawJson: String): ProviderResult? {
+        internal fun parseMacroResponse(
+            rawJson: String,
+            expectedTitle: String = "",
+            expectedArtist: String = "",
+            expectedDurationSec: Int = 0
+        ): ProviderResult? {
             return try {
                 val root = JsonParser.parseString(rawJson).asJsonObject
                 val macroCalls = root.getAsJsonObject("message")
                     ?.getAsJsonObject("body")
                     ?.getAsJsonObject("macro_calls")
                     ?: return null
+
+                // Reject mismatched fuzzy hits from matcher.track.get
+                val matchedTrack = macroCalls.getAsJsonObject("matcher.track.get")
+                    ?.getAsJsonObject("message")
+                    ?.getAsJsonObject("body")
+                    ?.getAsJsonObject("track")
+                if (matchedTrack != null) {
+                    val mTitle = matchedTrack.get("track_name")?.asString.orEmpty()
+                    val mArtist = matchedTrack.get("artist_name")?.asString.orEmpty()
+                    val mDuration = matchedTrack.get("track_length")?.asInt ?: 0
+                    if (expectedDurationSec > 0 && mDuration > 0 && kotlin.math.abs(mDuration - expectedDurationSec) > 10) {
+                        return null
+                    }
+                    if (expectedTitle.isNotBlank() && mTitle.isNotBlank()) {
+                        val qt = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanTitle(expectedTitle))
+                        val mt = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanTitle(mTitle))
+                        val titleOk = qt == mt || (minOf(qt.length, mt.length) >= 3 && (mt.contains(qt) || qt.contains(mt)))
+                        if (!titleOk) return null
+                    }
+                    if (expectedArtist.isNotBlank() && mArtist.isNotBlank()) {
+                        val qa = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanArtist(expectedArtist))
+                        val ma = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanArtist(mArtist))
+                        val artistOk = qa == ma || (minOf(qa.length, ma.length) >= 2 && (ma.contains(qa) || qa.contains(ma)))
+                        if (!artistOk) return null
+                    }
+                }
 
                 // 1) Word-level RichSync if available
                 val richSyncBody = macroCalls.getAsJsonObject("track.richsync.get")

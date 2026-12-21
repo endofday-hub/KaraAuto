@@ -63,6 +63,10 @@ class GenieProvider : LyricsProvider {
                     if (durationSec != null && abs(durationSec - query.durationSec) > DURATION_TOLERANCE_SEC) {
                         continue
                     }
+                    // If detail page loaded without duration while we have duration, only allow very high confidence matches
+                    if (durationSec == null && score < 90) {
+                        continue
+                    }
                 }
 
                 val lyricsRaw = httpGet(
@@ -150,9 +154,9 @@ class GenieProvider : LyricsProvider {
         const val ID = "genie"
         private const val BASE_URL = "https://www.genie.co.kr"
         private const val LYRICS_URL = "https://dn.genie.co.kr/app/purchase/get_msl.asp"
-        private const val MAX_PROBE = 4
-        private const val DURATION_TOLERANCE_SEC = 10
-        private const val MIN_CANDIDATE_SCORE = 40
+        private const val MAX_PROBE = 5
+        private const val DURATION_TOLERANCE_SEC = 6
+        private const val MIN_CANDIDATE_SCORE = 65
 
         private val gson = Gson()
         private val MAP_TYPE = object : TypeToken<Map<String, String>>() {}.type
@@ -173,6 +177,10 @@ class GenieProvider : LyricsProvider {
             """class="albumtitle\s+ellipsis"[^>]*>(.*?)</a>""",
             setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
         )
+        private val ICON_SPAN_REGEX = Regex(
+            """<span\s+class="icon[^"]*"[^>]*>.*?</span>""",
+            setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
+        )
         private val HTML_TAG_REGEX = Regex("""<[^>]+>""")
         private val MULTI_SPACE = Regex("""\s+""")
         private val DURATION_REGEX = Regex(
@@ -183,7 +191,7 @@ class GenieProvider : LyricsProvider {
             return ROW_REGEX.findAll(html).mapNotNull { match ->
                 val songId = match.groupValues[1]
                 val rowHtml = match.groupValues[2]
-                val title = TITLE_REGEX.find(rowHtml)?.groupValues?.get(1)?.let(::stripHtml).orEmpty()
+                val title = TITLE_REGEX.find(rowHtml)?.groupValues?.get(1)?.let(::stripTitleHtml).orEmpty()
                 val artist = ARTIST_REGEX.find(rowHtml)?.groupValues?.get(1)?.let(::stripHtml).orEmpty()
                 val album = ALBUM_REGEX.find(rowHtml)?.groupValues?.get(1)?.let(::stripHtml).orEmpty()
                 if (songId.isBlank()) null else GenieCandidate(songId, title, artist, album)
@@ -230,7 +238,7 @@ class GenieProvider : LyricsProvider {
             val candArtistNorm = MetadataCleaner.normalizeForMatch(candidate.artist)
             val candAlbumNorm = MetadataCleaner.normalizeForMatch(candidate.album)
 
-            if (candTitleRawNorm.isEmpty()) return 40 // fallback if HTML lacks title node
+            if (candTitleRawNorm.isEmpty()) return 0
 
             var score = 0
             val titleVariants = query.variants.titles.map { MetadataCleaner.normalizeForMatch(it) }.filter { it.isNotEmpty() }
@@ -239,8 +247,8 @@ class GenieProvider : LyricsProvider {
                     score += 60
                     true
                 }
-                titleVariants.any { candTitleNorm.contains(it) || it.contains(candTitleNorm) } -> {
-                    score += 40
+                titleVariants.any { q -> isSafeSubstringMatch(q, candTitleNorm) } -> {
+                    score += 42
                     true
                 }
                 else -> false
@@ -248,12 +256,15 @@ class GenieProvider : LyricsProvider {
             if (!titleMatched) return 0
 
             val artistVariants = query.variants.artists.map { MetadataCleaner.normalizeForMatch(it) }.filter { it.isNotEmpty() }
-            if (artistVariants.isNotEmpty() && candArtistNorm.isNotEmpty()) {
+            if (artistVariants.isNotEmpty()) {
+                if (candArtistNorm.isEmpty()) return 0
                 when {
                     artistVariants.any { it == candArtistNorm } -> score += 35
-                    artistVariants.any { candArtistNorm.contains(it) || it.contains(candArtistNorm) } -> score += 25
-                    else -> score -= 25
+                    artistVariants.any { q -> isSafeSubstringMatch(q, candArtistNorm, minLen = 2, minRatio = 0.35f) } -> score += 28
+                    else -> return 0 // Strictly reject wrong artist!
                 }
+            } else if (score < 60) {
+                return 0 // Without artist, require exact title match
             }
 
             val queryAlbumNorm = MetadataCleaner.normalizeForMatch(query.track.album)
@@ -269,10 +280,32 @@ class GenieProvider : LyricsProvider {
             if ((candLower.contains("inst.") || candLower.contains("(inst)") || candLower.contains("(mr)") || candLower.contains("instrumental")) &&
                 !(queryLower.contains("inst") || queryLower.contains("mr"))
             ) {
-                score -= 50
+                score -= 60
+            }
+            if (candLower.contains("remix") && !queryLower.contains("remix")) {
+                score -= 25
             }
 
             return score
+        }
+
+        private fun isSafeSubstringMatch(
+            queryNorm: String,
+            candNorm: String,
+            minLen: Int = 3,
+            minRatio: Float = 0.55f
+        ): Boolean {
+            if (queryNorm.isEmpty() || candNorm.isEmpty()) return false
+            val shorter = minOf(queryNorm.length, candNorm.length)
+            val longer = maxOf(queryNorm.length, candNorm.length)
+            if (shorter < minLen) return false
+            val ratio = shorter.toFloat() / longer.toFloat()
+            if (ratio < minRatio) return false
+            return candNorm.contains(queryNorm) || queryNorm.contains(candNorm)
+        }
+
+        private fun stripTitleHtml(raw: String): String {
+            return stripHtml(raw.replace(ICON_SPAN_REGEX, " "))
         }
 
         private fun stripHtml(raw: String): String {

@@ -68,6 +68,7 @@ object SyncLrcClient {
                 val parsed = gson.fromJson(body, SyncLrcResponse::class.java) ?: return@use null
                 val lyrics = parsed.lyrics
                 if (lyrics.isNullOrBlank()) return@use null
+                if (!matchesQuery(parsed.track, parsed.artist, trackName, artistName)) return@use null
                 val actualType = when (parsed.type) {
                     "karaoke" -> LyricsType.KARAOKE
                     "synced" -> LyricsType.SYNCED
@@ -79,5 +80,32 @@ object SyncLrcClient {
         } catch (_: Exception) {
             null
         }
+    }
+
+    internal fun matchesQuery(
+        respTrack: String?,
+        respArtist: String?,
+        queryTrack: String,
+        queryArtist: String
+    ): Boolean {
+        if (!respTrack.isNullOrBlank()) {
+            val qT = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanTitle(queryTrack))
+            val rT = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanTitle(respTrack))
+            if (qT.isNotEmpty() && rT.isNotEmpty() && qT != rT &&
+                !(minOf(qT.length, rT.length) >= 3 && (rT.contains(qT) || qT.contains(rT)))
+            ) {
+                return false
+            }
+        }
+        if (!respArtist.isNullOrBlank() && queryArtist.isNotBlank()) {
+            val qA = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanArtist(queryArtist))
+            val rA = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanArtist(respArtist))
+            if (qA.isNotEmpty() && rA.isNotEmpty() && qA != rA &&
+                !(minOf(qA.length, rA.length) >= 2 && (rA.contains(qA) || qA.contains(rA)))
+            ) {
+                return false
+            }
+        }
+        return true
     }
 }

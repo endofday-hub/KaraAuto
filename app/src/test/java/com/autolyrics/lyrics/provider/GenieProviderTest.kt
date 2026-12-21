@@ -54,11 +54,37 @@ class GenieProviderTest {
     }
 
     @Test
-    fun scoresExactMatchHigherThanInstrumental() {
+    fun stripsGenieTitleIconBadgeFromCandidateTitle() {
+        val html = """
+            <tr class="list" songid="87034188">
+                <a href="#" class="title ellipsis" title="밤편지">
+                    <span class="icon icon-title">TITLE</span>
+                    밤편지
+                </a>
+                <a href="#" class="artist ellipsis">아이유 (IU)</a>
+                <a href="#" class="albumtitle ellipsis">밤편지</a>
+            </tr>
+        """.trimIndent()
+        val candidates = GenieProvider.parseCandidates(html)
+        assertEquals(1, candidates.size)
+        assertEquals("밤편지", candidates[0].title)
+    }
+
+    @Test
+    fun scoresExactMatchHigherThanInstrumentalAndRejectsWrongArtistOrEmpty() {
         val query = LyricsQuery(TrackInfo("Love wins all", "IU", "The Winning", 271_000L))
         val exact = GenieProvider.GenieCandidate("1", "Love wins all", "아이유 (IU)", "The Winning")
         val inst = GenieProvider.GenieCandidate("2", "Love wins all (Inst.)", "아이유 (IU)", "The Winning")
+        val wrongArtist = GenieProvider.GenieCandidate("3", "Love wins all", "Completely Different", "The Winning")
+        val emptyTitle = GenieProvider.GenieCandidate("4", "", "아이유 (IU)", "The Winning")
         assertTrue(GenieProvider.scoreCandidate(exact, query) > GenieProvider.scoreCandidate(inst, query))
         assertTrue(GenieProvider.scoreCandidate(exact, query) >= 85)
+        assertEquals(0, GenieProvider.scoreCandidate(wrongArtist, query))
+        assertEquals(0, GenieProvider.scoreCandidate(emptyTitle, query))
+
+        // Reject short substring false match (e.g. "밤" must not match "밤편지")
+        val shortQuery = LyricsQuery(TrackInfo("밤", "아이유", "", 0L))
+        val longerSong = GenieProvider.GenieCandidate("5", "밤편지", "아이유", "")
+        assertEquals(0, GenieProvider.scoreCandidate(longerSong, shortQuery))
     }
 }

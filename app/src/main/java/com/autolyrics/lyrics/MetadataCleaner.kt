@@ -63,7 +63,7 @@ object MetadataCleaner {
     private val NOISE_CHANNEL_KEYWORDS = listOf(
         "1thek", "원더케이", "stone music", "hybe labels", "smtown", "jyp entertainment",
         "yg entertainment", "starship", "mnet", "kbs ", "kbskpop", "sbs ", "mbc ", "jtbc",
-        "dingo", "딩고", "genie music", "bugs", "melon", "vevo", "the first take",
+        "dingo", "딩고", "genie music", "melon", "vevo", "the first take",
         "it's live", "colors", "official", "lyrics", "lyric", "가사", "music video",
         "k-pop", "kpop", "entertainment", "records", "label", "music channel",
         "뮤직", "tv", "studio", "플리", "playlist", "차트", "노래"

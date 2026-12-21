@@ -97,4 +97,46 @@ class MusixmatchProviderTest {
         assertEquals(2, result.lines.size)
         assertFalse(result.lines.any { it.text.contains("Commercial") })
     }
+
+    @Test
+    fun rejectsMismatchedTrackFromMatcher() {
+        val json = """
+            {
+              "message": {
+                "header": {"status_code": 200},
+                "body": {
+                  "macro_calls": {
+                    "matcher.track.get": {
+                      "message": {
+                        "body": {
+                          "track": {
+                            "track_name": "Wrong Song",
+                            "artist_name": "Other Artist",
+                            "track_length": 190
+                          }
+                        }
+                      }
+                    },
+                    "track.lyrics.get": {
+                      "message": {
+                        "body": {
+                          "lyrics": {
+                            "lyrics_body": "wrong lyrics line"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        val result = MusixmatchProvider.parseMacroResponse(
+            rawJson = json,
+            expectedTitle = "밤편지",
+            expectedArtist = "아이유",
+            expectedDurationSec = 253
+        )
+        assertEquals(null, result)
+    }
 }

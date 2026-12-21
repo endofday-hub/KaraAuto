@@ -42,37 +42,92 @@ object LrcLibClient {
             if (exact?.syncedLyrics != null) return exact
         }
 
-        // Priority 2: search for synced lyrics (duration-guarded)
+        // Priority 2: search for synced lyrics (strict title/artist + duration guarded)
         val searchResults = searchAll(trackName, artistName)
-        val syncedResult = searchResults.firstOrNull {
-            it.syncedLyrics != null && withinDuration(it, durationSec)
-        }
+        val syncedResult = pickBestMatch(searchResults, trackName, artistName, durationSec, requireSynced = true)
         if (syncedResult != null) return syncedResult
 
         // Priority 3: exact match without album for synced lyrics
         if (durationSec > 0) {
             val exactNoAlbum = getExact(trackName, artistName, "", durationSec)
-            if (exactNoAlbum?.syncedLyrics != null) return exactNoAlbum
+            if (exactNoAlbum?.syncedLyrics != null && isAcceptableMatch(exactNoAlbum, trackName, artistName, durationSec)) {
+                return exactNoAlbum
+            }
         }
 
         // Priority 4: exact match with any lyrics (including plain)
         if (durationSec > 0 && albumName.isNotBlank()) {
             val exact = getExact(trackName, artistName, albumName, durationSec)
-            if (exact?.plainLyrics != null) return exact
+            if (exact?.plainLyrics != null && isAcceptableMatch(exact, trackName, artistName, durationSec)) {
+                return exact
+            }
         }
 
-        // Priority 5: search result with plain lyrics (duration-guarded)
-        val plainResult = searchResults.firstOrNull {
-            it.plainLyrics != null && withinDuration(it, durationSec)
-        }
+        // Priority 5: search result with plain lyrics (strict title/artist + duration guarded)
+        val plainResult = pickBestMatch(searchResults, trackName, artistName, durationSec, requireSynced = false)
         if (plainResult != null) return plainResult
 
         return null
     }
 
+    internal fun pickBestMatch(
+        results: List<LrcLibResponse>,
+        trackName: String,
+        artistName: String,
+        durationSec: Int,
+        requireSynced: Boolean
+    ): LrcLibResponse? {
+        return results
+            .filter { item ->
+                val hasLyrics = if (requireSynced) !item.syncedLyrics.isNullOrBlank() else !item.plainLyrics.isNullOrBlank()
+                hasLyrics && item.instrumental != true && isAcceptableMatch(item, trackName, artistName, durationSec)
+            }
+            .maxByOrNull { item ->
+                val durPenalty = if (durationSec > 0 && item.duration != null) {
+                    kotlin.math.abs(item.duration - durationSec)
+                } else 0
+                matchScore(item, trackName, artistName) - durPenalty
+            }
+    }
+
+    private fun isAcceptableMatch(
+        result: LrcLibResponse,
+        trackName: String,
+        artistName: String,
+        durationSec: Int
+    ): Boolean {
+        if (!withinDuration(result, durationSec)) return false
+        val qTitle = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanTitle(trackName))
+        val rTitle = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanTitle(result.trackName.orEmpty()))
+        if (qTitle.isEmpty() || rTitle.isEmpty()) return false
+        val titleOk = qTitle == rTitle ||
+            (minOf(qTitle.length, rTitle.length) >= 3 && (rTitle.contains(qTitle) || qTitle.contains(rTitle)))
+        if (!titleOk) return false
+
+        val qArtist = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanArtist(artistName))
+        val rArtist = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanArtist(result.artistName.orEmpty()))
+        if (qArtist.isNotEmpty() && rArtist.isNotEmpty()) {
+            val artistOk = qArtist == rArtist ||
+                (minOf(qArtist.length, rArtist.length) >= 2 && (rArtist.contains(qArtist) || qArtist.contains(rArtist)))
+            if (!artistOk) return false
+        }
+        return true
+    }
+
+    private fun matchScore(result: LrcLibResponse, trackName: String, artistName: String): Int {
+        var score = 0
+        val qTitle = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanTitle(trackName))
+        val rTitle = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanTitle(result.trackName.orEmpty()))
+        if (qTitle == rTitle) score += 50 else score += 20
+        val qArtist = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanArtist(artistName))
+        val rArtist = MetadataCleaner.normalizeForMatch(MetadataCleaner.cleanArtist(result.artistName.orEmpty()))
+        if (qArtist.isNotEmpty() && qArtist == rArtist) score += 40 else if (qArtist.isNotEmpty() && rArtist.isNotEmpty()) score += 20
+        return score
+    }
+
     private fun withinDuration(result: LrcLibResponse, durationSec: Int): Boolean {
         if (durationSec <= 0 || result.duration == null) return true
-        return kotlin.math.abs(result.duration - durationSec) <= 10
+        return kotlin.math.abs(result.duration - durationSec) <= 6
     }
 
     private fun getExact(

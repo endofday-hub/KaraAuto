@@ -114,7 +114,7 @@ class LyricsCache(context: Context) {
     }
 
     companion object {
-        const val CACHE_SCHEMA_VERSION = 2
+        const val CACHE_SCHEMA_VERSION = 3
         const val SYNCED_TTL_MS = 14L * 24 * 60 * 60 * 1000
         const val PLAIN_TTL_MS = 6L * 60 * 60 * 1000
     }
