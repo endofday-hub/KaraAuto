@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -11,6 +12,7 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.KeyEvent
 import com.autolyrics.lyrics.LyricsCache
 import com.autolyrics.lyrics.LyricsTranslator
@@ -110,12 +112,20 @@ class MediaTracker private constructor(context: Context) {
         }
     }
 
+    @Volatile
+    var ignoreSelfMediaKeyUntilMs: Long = 0L
+        private set
+
     fun getActiveController(): MediaController? {
-        val current = activeController
-        if (current != null) return current
-        return queryBestActiveController()?.also {
-            onMediaSessionChanged(it)
+        // Always prefer a fresh active session to avoid talking to a stale/dead controller
+        val fresh = queryBestActiveController()
+        if (fresh != null) {
+            if (activeController?.sessionToken != fresh.sessionToken) {
+                onMediaSessionChanged(fresh)
+            }
+            return fresh
         }
+        return activeController
     }
 
     fun getLastMusicPackage(): String? = lastMusicPackage
@@ -132,9 +142,18 @@ class MediaTracker private constructor(context: Context) {
             val component = ComponentName(appContext, MediaListenerService::class.java)
             val controllers = sessionManager.getActiveSessions(component)
                 .filter { it.packageName != appContext.packageName }
-            MediaListenerService.selectBestController(controllers, lastMusicPackage)
-        } catch (_: SecurityException) {
-            null
+            if (controllers.isNotEmpty()) {
+                MediaListenerService.selectBestController(controllers, lastMusicPackage)
+            } else {
+                val cached = MediaListenerService.getCachedNotificationControllers()
+                    .filter { it.packageName != appContext.packageName }
+                MediaListenerService.selectBestController(cached, lastMusicPackage)
+            }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "queryBestActiveController SecurityException: ${e.message}")
+            val cached = MediaListenerService.getCachedNotificationControllers()
+                .filter { it.packageName != appContext.packageName }
+            MediaListenerService.selectBestController(cached, lastMusicPackage)
         }
     }
 
@@ -164,29 +183,51 @@ class MediaTracker private constructor(context: Context) {
     }
 
     fun play(): Boolean {
-        val controller = getActiveController() ?: return false
-        return try {
-            controller.transportControls.play()
-            if ((controller.playbackState?.actions ?: 0L) and PlaybackState.ACTION_PLAY == 0L) {
-                dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PLAY)
+        val controller = getActiveController()
+        if (controller != null) {
+            val actions = controller.playbackState?.actions ?: 0L
+            Log.d(TAG, "play -> pkg=${controller.packageName} actions=$actions")
+            if ((actions and PlaybackState.ACTION_PLAY) != 0L || (actions and PlaybackState.ACTION_PLAY_PAUSE) != 0L) {
+                try {
+                    controller.transportControls.play()
+                    return true
+                } catch (e: Exception) {
+                    Log.w(TAG, "play transportControls failed: ${e.message}")
+                }
             }
-            true
-        } catch (_: Exception) {
-            dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PLAY)
+            if (dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PLAY)) return true
+            if (sendNotificationAction(controller.packageName, ActionType.PLAY_PAUSE)) return true
+            try {
+                controller.transportControls.play()
+                return true
+            } catch (_: Exception) { }
         }
+        if (sendNotificationAction(lastMusicPackage, ActionType.PLAY_PAUSE)) return true
+        return dispatchSystemMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
     }
 
     fun pause(): Boolean {
-        val controller = getActiveController() ?: return false
-        return try {
-            controller.transportControls.pause()
-            if ((controller.playbackState?.actions ?: 0L) and PlaybackState.ACTION_PAUSE == 0L) {
-                dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PAUSE)
+        val controller = getActiveController()
+        if (controller != null) {
+            val actions = controller.playbackState?.actions ?: 0L
+            Log.d(TAG, "pause -> pkg=${controller.packageName} actions=$actions")
+            if ((actions and PlaybackState.ACTION_PAUSE) != 0L || (actions and PlaybackState.ACTION_PLAY_PAUSE) != 0L) {
+                try {
+                    controller.transportControls.pause()
+                    return true
+                } catch (e: Exception) {
+                    Log.w(TAG, "pause transportControls failed: ${e.message}")
+                }
             }
-            true
-        } catch (_: Exception) {
-            dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PAUSE)
+            if (dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PAUSE)) return true
+            if (sendNotificationAction(controller.packageName, ActionType.PLAY_PAUSE)) return true
+            try {
+                controller.transportControls.pause()
+                return true
+            } catch (_: Exception) { }
         }
+        if (sendNotificationAction(lastMusicPackage, ActionType.PLAY_PAUSE)) return true
+        return dispatchSystemMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
     }
 
     fun stop(): Boolean {
@@ -200,36 +241,94 @@ class MediaTracker private constructor(context: Context) {
     }
 
     fun togglePlayPause(): Boolean {
-        val controller = getActiveController() ?: return false
-        val isPlaying = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+        val controller = getActiveController()
+        val isPlaying = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
         return if (isPlaying) pause() else play()
     }
 
     fun skipToNext(): Boolean {
-        val controller = getActiveController() ?: return false
-        val actions = controller.playbackState?.actions ?: 0L
-        return try {
-            controller.transportControls.skipToNext()
-            if ((actions and PlaybackState.ACTION_SKIP_TO_NEXT) == 0L) {
-                dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_NEXT)
-            }
-            true
-        } catch (_: Exception) {
-            dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_NEXT)
-        }
+        return dispatchSkip(
+            actionFlag = PlaybackState.ACTION_SKIP_TO_NEXT,
+            keyCode = KeyEvent.KEYCODE_MEDIA_NEXT,
+            actionType = ActionType.NEXT
+        ) { it.transportControls.skipToNext() }
     }
 
     fun skipToPrevious(): Boolean {
-        val controller = getActiveController() ?: return false
-        val actions = controller.playbackState?.actions ?: 0L
-        return try {
-            controller.transportControls.skipToPrevious()
-            if ((actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS) == 0L) {
-                dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+        return dispatchSkip(
+            actionFlag = PlaybackState.ACTION_SKIP_TO_PREVIOUS,
+            keyCode = KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+            actionType = ActionType.PREV
+        ) { it.transportControls.skipToPrevious() }
+    }
+
+    private enum class ActionType { PREV, PLAY_PAUSE, NEXT }
+
+    private fun dispatchSkip(
+        actionFlag: Long,
+        keyCode: Int,
+        actionType: ActionType,
+        transportCall: (MediaController) -> Unit
+    ): Boolean {
+        val controller = getActiveController()
+        if (controller != null) {
+            val pkg = controller.packageName
+            val actions = controller.playbackState?.actions ?: 0L
+            val advertised = (actions and actionFlag) != 0L
+            Log.d(TAG, "skip($actionType) -> pkg=$pkg advertised=$advertised actions=$actions state=${controller.playbackState?.state}")
+
+            // Tier 1: TransportControls when player advertises the skip action
+            if (advertised) {
+                try {
+                    transportCall(controller)
+                    return true
+                } catch (e: Exception) {
+                    Log.w(TAG, "Tier 1 transportControls failed for $pkg: ${e.message}")
+                }
             }
+
+            // Tier 2: Properly timestamped MediaController media button event
+            if (dispatchMediaKey(controller, keyCode)) {
+                Log.d(TAG, "Tier 2 dispatchMediaButtonEvent sent to $pkg")
+                return true
+            }
+
+            // Tier 3: Notification PendingIntent (bypasses MediaSession quirks on Bugs/YTM/Spotify/ReVanced)
+            if (sendNotificationAction(pkg, actionType)) {
+                Log.d(TAG, "Tier 3 notification PendingIntent sent to $pkg")
+                return true
+            }
+
+            // Last-ditch unguarded transportControls call
+            try {
+                transportCall(controller)
+                return true
+            } catch (_: Exception) { }
+        }
+
+        // Fallback if no active MediaController: try cached notification PendingIntent
+        if (sendNotificationAction(lastMusicPackage, actionType)) {
+            Log.d(TAG, "Tier 3 fallback notification PendingIntent sent")
+            return true
+        }
+
+        // Tier 4: System AudioManager media key with loop-prevention guard
+        return dispatchSystemMediaKey(keyCode)
+    }
+
+    private fun sendNotificationAction(preferredPkg: String?, type: ActionType): Boolean {
+        val (_, actions) = MediaListenerService.getAnyNotificationActions(preferredPkg) ?: return false
+        val pi = when (type) {
+            ActionType.PREV -> actions.prev
+            ActionType.PLAY_PAUSE -> actions.playPause
+            ActionType.NEXT -> actions.next
+        } ?: return false
+        return try {
+            pi.send()
             true
-        } catch (_: Exception) {
-            dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+        } catch (e: Exception) {
+            Log.w(TAG, "Notification PendingIntent send failed: ${e.message}")
+            false
         }
     }
 
@@ -245,12 +344,30 @@ class MediaTracker private constructor(context: Context) {
 
     private fun dispatchMediaKey(controller: MediaController, keyCode: Int): Boolean {
         return try {
-            val down = KeyEvent(KeyEvent.ACTION_DOWN, keyCode)
-            val up = KeyEvent(KeyEvent.ACTION_UP, keyCode)
-            controller.dispatchMediaButtonEvent(down)
-            controller.dispatchMediaButtonEvent(up)
+            val now = SystemClock.uptimeMillis()
+            val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0)
+            val up = KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0)
+            val downOk = controller.dispatchMediaButtonEvent(down)
+            val upOk = controller.dispatchMediaButtonEvent(up)
+            downOk || upOk
+        } catch (e: Exception) {
+            Log.w(TAG, "dispatchMediaButtonEvent failed: ${e.message}")
+            false
+        }
+    }
+
+    private fun dispatchSystemMediaKey(keyCode: Int): Boolean {
+        return try {
+            val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                ?: return false
+            ignoreSelfMediaKeyUntilMs = SystemClock.elapsedRealtime() + 600L
+            val now = SystemClock.uptimeMillis()
+            audioManager.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+            audioManager.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
+            Log.d(TAG, "Tier 4 AudioManager.dispatchMediaKeyEvent sent ($keyCode)")
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "AudioManager.dispatchMediaKeyEvent failed: ${e.message}")
             false
         }
     }
@@ -600,6 +717,7 @@ class MediaTracker private constructor(context: Context) {
     }
 
     companion object {
+        private const val TAG = "KaraAutoMedia"
         private const val TRACK_CHANGE_DEBOUNCE_MS = 250L
 
         @Volatile

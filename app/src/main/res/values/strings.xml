@@ -75,6 +75,8 @@
     <string name="perf_btn_play">▶ Play</string>
     <string name="perf_btn_pause">⏸ Pause</string>
     <string name="perf_btn_next">Next ⏭</string>
+    <string name="transport_no_permission">Please grant Notification Access first</string>
+    <string name="transport_no_player">No controllable media player found</string>
 
     <!-- Performance mode -->
     <string name="perf_no_media">Play a song</string>

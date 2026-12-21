@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -83,15 +84,21 @@ class PerformanceActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.perf_btn_prev).setOnClickListener {
-            mediaTracker.skipToPrevious()
+            if (!mediaTracker.skipToPrevious()) {
+                Toast.makeText(this, getString(R.string.transport_no_player), Toast.LENGTH_SHORT).show()
+            }
             scheduleHideControls()
         }
         btnPlayPause.setOnClickListener {
-            mediaTracker.togglePlayPause()
+            if (!mediaTracker.togglePlayPause()) {
+                Toast.makeText(this, getString(R.string.transport_no_player), Toast.LENGTH_SHORT).show()
+            }
             scheduleHideControls()
         }
         findViewById<Button>(R.id.perf_btn_next).setOnClickListener {
-            mediaTracker.skipToNext()
+            if (!mediaTracker.skipToNext()) {
+                Toast.makeText(this, getString(R.string.transport_no_player), Toast.LENGTH_SHORT).show()
+            }
             scheduleHideControls()
         }
         findViewById<Button>(R.id.perf_btn_close).setOnClickListener {

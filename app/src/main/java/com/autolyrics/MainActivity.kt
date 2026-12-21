@@ -11,6 +11,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.widget.Toast
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
@@ -140,13 +142,13 @@ class MainActivity : AppCompatActivity() {
 
         // Transport controls for phone mount
         findViewById<Button>(R.id.btn_prev_track).setOnClickListener {
-            mediaTracker.skipToPrevious()
+            if (!mediaTracker.skipToPrevious()) showControlFailureToast()
         }
         btnPlayPause.setOnClickListener {
-            mediaTracker.togglePlayPause()
+            if (!mediaTracker.togglePlayPause()) showControlFailureToast()
         }
         findViewById<Button>(R.id.btn_next_track).setOnClickListener {
-            mediaTracker.skipToNext()
+            if (!mediaTracker.skipToNext()) showControlFailureToast()
         }
 
         // Sync bar toggle & controls
@@ -582,9 +584,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showControlFailureToast() {
+        val msgRes = if (!isNotificationListenerEnabled()) {
+            R.string.transport_no_permission
+        } else {
+            R.string.transport_no_player
+        }
+        Toast.makeText(this, getString(msgRes), Toast.LENGTH_SHORT).show()
+    }
+
     override fun onResume() {
         super.onResume()
         updatePermissionUi()
+        if (isNotificationListenerEnabled() && !MediaListenerService.isConnected) {
+            try {
+                NotificationListenerService.requestRebind(
+                    ComponentName(this, MediaListenerService::class.java)
+                )
+            } catch (_: Exception) { }
+        }
     }
 
     override fun onDestroy() {

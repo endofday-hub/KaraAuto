@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.MediaDescriptionCompat
 import android.support.v4.media.MediaMetadataCompat
@@ -781,6 +782,9 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
     private inner class SessionCallback : MediaSessionCompat.Callback() {
 
         override fun onMediaButtonEvent(mediaButtonEvent: Intent?): Boolean {
+            if (SystemClock.elapsedRealtime() < mediaTracker.ignoreSelfMediaKeyUntilMs) {
+                return false
+            }
             val keyEvent: KeyEvent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 mediaButtonEvent?.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
             } else {
