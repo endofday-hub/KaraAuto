@@ -120,6 +120,14 @@ class MediaTracker private constructor(context: Context) {
     var lastTransportDebug: String = "idle"
         private set
 
+    private val _transportDebugFlow = MutableStateFlow("idle")
+    val transportDebugFlow: StateFlow<String> = _transportDebugFlow.asStateFlow()
+
+    private fun updateDebug(msg: String) {
+        lastTransportDebug = msg
+        _transportDebugFlow.value = msg
+    }
+
     fun getControlDiagnosticSummary(): String {
         val ctrl = activeController
         val pkg = ctrl?.packageName ?: "none"
@@ -229,8 +237,8 @@ class MediaTracker private constructor(context: Context) {
                 try {
                     if (targetPlay) controller.transportControls.play()
                     else controller.transportControls.pause()
-                    lastTransportDebug = "$source:$label->T1($pkg)"
-                    schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source)
+                    updateDebug("$source:$label->T1($pkg)")
+                    schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source, stage = 1)
                     return true
                 } catch (e: Exception) {
                     Log.w(TAG, "$label Tier 1 failed: ${e.message}")
@@ -238,21 +246,23 @@ class MediaTracker private constructor(context: Context) {
             }
 
             if (sendNotificationAction(pkg, ActionType.PLAY_PAUSE)) {
-                lastTransportDebug = "$source:$label->T3($pkg)"
+                updateDebug("$source:$label->T3($pkg)")
+                schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source, stage = 2)
                 return true
             }
-            if (dispatchMediaKey(controller, keyCode)) {
-                lastTransportDebug = "$source:$label->T2($pkg)"
+            if (dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) {
+                updateDebug("$source:$label->T2pp($pkg)")
+                schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source, stage = 3)
                 return true
             }
         }
 
         if (sendNotificationAction(lastMusicPackage, ActionType.PLAY_PAUSE)) {
-            lastTransportDebug = "$source:$label->T3(last)"
+            updateDebug("$source:$label->T3(last)")
             return true
         }
-        val sysOk = dispatchSystemMediaKey(keyCode)
-        lastTransportDebug = "$source:$label->T4($sysOk)"
+        val sysOk = dispatchSystemMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        updateDebug("$source:$label->T4pp($sysOk)")
         return sysOk
     }
 
@@ -261,20 +271,40 @@ class MediaTracker private constructor(context: Context) {
         beforeState: Int,
         keyCode: Int,
         label: String,
-        source: String
+        source: String,
+        stage: Int
     ) {
         handler.postDelayed({
             val fresh = queryBestActiveController()
             val afterState = fresh?.playbackState?.state ?: PlaybackState.STATE_NONE
-            if (fresh != null && fresh.packageName == pkg && afterState == beforeState) {
-                Log.d(TAG, "$source:$label no state change after 450ms -> trying fallback")
-                if (sendNotificationAction(pkg, ActionType.PLAY_PAUSE)) {
-                    lastTransportDebug = "$source:$label->T1_NOOP->T3"
-                } else if (dispatchMediaKey(fresh, keyCode)) {
-                    lastTransportDebug = "$source:$label->T1_NOOP->T2"
-                } else {
-                    val sysOk = dispatchSystemMediaKey(keyCode)
-                    lastTransportDebug = "$source:$label->T1_NOOP->T4($sysOk)"
+            if (fresh == null || fresh.packageName != pkg || afterState != beforeState) {
+                return@postDelayed
+            }
+            Log.d(TAG, "$source:$label no state change (stage=$stage) -> trying next fallback")
+            when (stage) {
+                1 -> {
+                    if (sendNotificationAction(pkg, ActionType.PLAY_PAUSE)) {
+                        updateDebug("$source:$label->T1x->T3")
+                        schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source, stage = 2)
+                    } else {
+                        schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source, stage = 2)
+                    }
+                }
+                2 -> {
+                    // Many players (including Apple Music) respond to KEYCODE_MEDIA_PLAY_PAUSE rather than PLAY/PAUSE
+                    val ok = dispatchMediaKey(fresh, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) ||
+                        dispatchMediaKey(fresh, keyCode)
+                    if (ok) {
+                        updateDebug("$source:$label->T2pp")
+                        schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source, stage = 3)
+                    } else {
+                        val sysOk = dispatchSystemMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                        updateDebug("$source:$label->T4pp($sysOk)")
+                    }
+                }
+                3 -> {
+                    val sysOk = dispatchSystemMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                    updateDebug("$source:$label->T4pp($sysOk)")
                 }
             }
         }, 450L)
@@ -338,7 +368,7 @@ class MediaTracker private constructor(context: Context) {
             if (advertised) {
                 try {
                     transportCall(controller)
-                    lastTransportDebug = "$source:$actionType->T1($pkg)"
+                    updateDebug("$source:$actionType->T1($pkg)")
                     scheduleSkipFallback(pkg, beforeState, beforePos, beforeTitle, keyCode, actionType, source)
                     return true
                 } catch (e: Exception) {
@@ -348,30 +378,30 @@ class MediaTracker private constructor(context: Context) {
 
             // Tier 3: Notification PendingIntent (reliable on Apple Music / Bugs / YTM / Spotify)
             if (sendNotificationAction(pkg, actionType)) {
-                lastTransportDebug = "$source:$actionType->T3($pkg)"
+                updateDebug("$source:$actionType->T3($pkg)")
                 return true
             }
 
             // Tier 2: Properly timestamped MediaController media button event
             if (dispatchMediaKey(controller, keyCode)) {
-                lastTransportDebug = "$source:$actionType->T2($pkg)"
+                updateDebug("$source:$actionType->T2($pkg)")
                 return true
             }
 
             try {
                 transportCall(controller)
-                lastTransportDebug = "$source:$actionType->T1u($pkg)"
+                updateDebug("$source:$actionType->T1u($pkg)")
                 return true
             } catch (_: Exception) { }
         }
 
         if (sendNotificationAction(lastMusicPackage, actionType)) {
-            lastTransportDebug = "$source:$actionType->T3(last)"
+            updateDebug("$source:$actionType->T3(last)")
             return true
         }
 
         val sysOk = dispatchSystemMediaKey(keyCode)
-        lastTransportDebug = "$source:$actionType->T4($sysOk)"
+        updateDebug("$source:$actionType->T4($sysOk)")
         return sysOk
     }
 
@@ -399,12 +429,12 @@ class MediaTracker private constructor(context: Context) {
             if (!trackChanged && !stateChanged && !posJumped) {
                 Log.d(TAG, "$source:skip($actionType) ignored by $pkg after 650ms -> trying fallback")
                 if (sendNotificationAction(pkg, actionType)) {
-                    lastTransportDebug = "$source:$actionType->T1_NOOP->T3"
+                    updateDebug("$source:$actionType->T1x->T3")
                 } else if (dispatchMediaKey(fresh, keyCode)) {
-                    lastTransportDebug = "$source:$actionType->T1_NOOP->T2"
+                    updateDebug("$source:$actionType->T1x->T2")
                 } else {
                     val sysOk = dispatchSystemMediaKey(keyCode)
-                    lastTransportDebug = "$source:$actionType->T1_NOOP->T4($sysOk)"
+                    updateDebug("$source:$actionType->T1x->T4($sysOk)")
                 }
             }
         }, 650L)

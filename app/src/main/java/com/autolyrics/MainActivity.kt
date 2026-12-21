@@ -373,6 +373,11 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    mediaTracker.transportDebugFlow.collect {
+                        tvControlDiag.text = mediaTracker.getControlDiagnosticSummary()
+                    }
+                }
                 mediaTracker.state.collect { state ->
                     updatePermissionUi()
                     updateDelayDisplay(state.offsetMs)

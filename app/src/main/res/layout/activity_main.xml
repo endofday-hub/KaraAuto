@@ -473,6 +473,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
                     android:text="0ms"
+                    android:textAllCaps="false"
                     android:textSize="10sp"
                     android:textColor="#8888AA"
                     android:backgroundTint="#222233"
