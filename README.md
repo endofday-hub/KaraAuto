@@ -19,7 +19,7 @@ Built for **Android Auto glanceability**, reliable **Next/Previous transport con
 ## Key Improvements Over Upstream
 
 ### 1. Reliable Next / Previous & Media Transport Controls
-Optimized for **YouTube Music**, **Apple Music**, **Spotify**, and Korean streaming apps:
+Optimized for **YouTube Music**, **YouTube / ReVanced**, **Apple Music**, **Spotify**, and Korean streaming apps:
 - Unified active session tracking across `MediaListenerService`, `MediaTracker`, and `LyricsBrowserService`.
 - Priority scoring for active media controllers (playback state, preferred music packages, transport action flags, metadata presence, and retaining `lastMusicPackage` while paused so browsers don't steal focus).
 - Explicit `onMediaButtonEvent()` forwarding (`KEYCODE_MEDIA_NEXT`, `KEYCODE_MEDIA_PREVIOUS`, `KEYCODE_MEDIA_PLAY_PAUSE`, etc.) plus `dispatchMediaButtonEvent()` fallback when `transportControls` actions are unsupported.
@@ -46,7 +46,7 @@ Fallback chain (configurable between **Korean First** and **Global First**, with
 Additional pipeline improvements:
 - **Upgrade Strategy**: Keeps `PLAIN_ONLY` as a temporary fallback and continues checking later providers for synced (`FOUND`) lyrics.
 - **Circuit Breaker**: Skips failing/rate-limited unofficial providers for a cooldown window (`10–15 min`) so fallback remains fast.
-- **Korean Metadata Cleaning** (`MetadataCleaner.buildQueryVariants`): Splits dual Korean/English artist names (e.g., `아이유(IU)`), strips `(Feat. ...)`, `(Prod. ...)`, `[Official MV]`, `(Inst.)`, `(Remastered)`, and hi-res tags.
+- **Korean & YouTube Metadata Cleaning** (`MetadataCleaner.resolveTrackPair`, `buildQueryVariants`): Splits dual Korean/English artist names (e.g., `아이유(IU)`), handles YouTube/ReVanced patterns (`Artist - Title`, 1theK `Artist _ Title`, `Artist 'Title'`, `Artist「Title」`, `- Topic` / `1theK` / `Stone Music` channels), and strips `(Feat. ...)`, `(Prod. ...)`, `[Official MV]`, `(Inst.)`, `(Remastered)`, and hi-res tags.
 - **Cache v2** (`LyricsCache`): SHA-256 keys instead of 32-bit `hashCode()`, 14-day TTL for synced lyrics, 6-hour TTL for plain-only lyrics.
 
 ### 4. Offline Pronunciation Guides & Meaning Translation

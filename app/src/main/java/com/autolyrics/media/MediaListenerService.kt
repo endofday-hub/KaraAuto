@@ -80,6 +80,11 @@ class MediaListenerService : NotificationListenerService() {
 
         private val PREFERRED_MUSIC_PACKAGES = setOf(
             "com.google.android.apps.youtube.music",
+            "com.google.android.youtube",
+            "app.revanced.android.youtube",
+            "app.revanced.android.apps.youtube.music",
+            "app.rvx.android.youtube",
+            "app.rvx.android.apps.youtube.music",
             "com.apple.android.music",
             "com.spotify.music",
             "com.iloen.melon",

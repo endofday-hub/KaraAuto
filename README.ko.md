@@ -19,7 +19,7 @@
 ## 기존 프로젝트 대비 주요 개선 사항
 
 ### 1. 이전곡 / 다음곡 무반응 문제 해결
-**YouTube Music**, **Apple Music**, **Spotify** 및 국내 음원 앱 환경에 맞춰 개선했습니다:
+**YouTube Music**, **YouTube / ReVanced**, **Apple Music**, **Spotify** 및 국내 음원 앱 환경에 맞춰 개선했습니다:
 - `MediaListenerService`, `MediaTracker`, `LyricsBrowserService`가 **단일 활성 미디어 컨트롤러**를 공유하도록 통합.
 - 재생 상태(`PLAYING`, `BUFFERING` 등), 주요 음악 앱 패키지 우선순위, `ACTION_SKIP_TO_NEXT/PREVIOUS` 지원 여부, 직전 재생 패키지(`lastMusicPackage`) 유지 기반의 점수형 세션 선택 로직 적용.
 - `SessionCallback.onMediaButtonEvent()` 명시적 포워딩(`KEYCODE_MEDIA_NEXT`, `PREVIOUS`, `PLAY_PAUSE` 등) 및 `transportControls` 미지원 시 `dispatchMediaButtonEvent()` 키 이벤트 폴백 추가.
@@ -46,7 +46,7 @@
 추가 개선:
 - **`PLAIN_ONLY → FOUND` 업그레이드**: 앞선 소스에서 비싱크 가사만 반환되면 임시 보관 후 다음 소스에서 싱크 가사를 계속 탐색.
 - **서킷 브레이커**: 비공식 API가 연속 실패·차단될 경우 일정 시간(10~15분) 건너뛰어 폴백 속도 유지.
-- **국내 음원 메타데이터 정제** (`MetadataCleaner.buildQueryVariants`): `아이유(IU)` 같은 한/영 병기 아티스트 분리, `(Feat. ...)`, `(Prod. ...)`, `[Official MV]`, `(Inst.)`, 음질 태그 제거.
+- **국내 음원 및 YouTube/ReVanced 메타데이터 정제** (`MetadataCleaner.resolveTrackPair`, `buildQueryVariants`): `아이유(IU)` 한/영 병기 분리, 유튜브 패턴(`아티스트 - 곡명`, 1theK `아티스트 _ 곡명`, `아티스트 '곡명'`, `아티스트「곡명」`, `- Topic`·`1theK`·`Stone Music`·`HYBE LABELS` 채널명 정리), `(Feat. ...)`, `(Prod. ...)`, `[Official MV]`, `(Inst.)`, 음질 태그 제거.
 - **캐시 스키마 v2** (`LyricsCache`): 32비트 `hashCode()` 대신 SHA-256 키 사용, 싱크 가사 14일 / 비싱크 가사 6시간 TTL.
 
 ### 4. 오프라인 발음 표기 & 의미 번역

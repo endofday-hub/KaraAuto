@@ -369,8 +369,13 @@ class MediaTracker private constructor(context: Context) {
         val rawAlbum = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
         val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)
 
-        val title = MetadataCleaner.cleanTitle(rawTitle)
-        val artist = MetadataCleaner.cleanArtist(rawArtist)
+        val resolved = MetadataCleaner.resolveTrackPair(
+            rawTitle = rawTitle,
+            rawArtist = rawArtist,
+            packageName = activeController?.packageName
+        )
+        val title = resolved.title
+        val artist = resolved.artist
         val album = MetadataCleaner.cleanAlbum(rawAlbum)
 
         val art = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
