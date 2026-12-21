@@ -103,11 +103,20 @@ class MediaListenerService : NotificationListenerService() {
                 }
             }
 
-            // Standard Android MediaStyle notifications typically place [Prev, Play/Pause, Next] at 0, 1, 2
-            if (prev == null && next == null && actions.size >= 3) {
-                prev = actions[0].actionIntent
-                if (playPause == null) playPause = actions[1].actionIntent
-                next = actions[2].actionIntent
+            // Standard Android MediaStyle layouts when titles are missing/icon-only
+            if (prev == null && next == null) {
+                when (actions.size) {
+                    3 -> {
+                        prev = actions[0].actionIntent
+                        if (playPause == null) playPause = actions[1].actionIntent
+                        next = actions[2].actionIntent
+                    }
+                    5 -> {
+                        prev = actions[1].actionIntent
+                        if (playPause == null) playPause = actions[2].actionIntent
+                        next = actions[3].actionIntent
+                    }
+                }
             }
 
             if (prev != null || playPause != null || next != null) {
@@ -135,12 +144,12 @@ class MediaListenerService : NotificationListenerService() {
     }
 
     private fun pickBestSession(controllers: List<MediaController>?) {
-        val filtered = controllers?.filter { it.packageName != packageName }
+        val filtered = controllers?.filter { !isIgnoredPackage(it.packageName, packageName) }
         val tracker = MediaTracker.getInstance(this)
         val lastPkg = tracker.getLastMusicPackage()
 
         if (filtered.isNullOrEmpty()) {
-            val fallback = getCachedNotificationControllers().filter { it.packageName != packageName }
+            val fallback = getCachedNotificationControllers().filter { !isIgnoredPackage(it.packageName, packageName) }
             if (fallback.isNotEmpty()) {
                 tracker.onMediaSessionChanged(selectBestController(fallback, lastPkg))
                 return
@@ -169,9 +178,21 @@ class MediaListenerService : NotificationListenerService() {
         private val notificationActions = ConcurrentHashMap<String, NotificationMediaActions>()
         private val notificationControllers = ConcurrentHashMap<String, MediaController>()
 
-        private val NEXT_KEYWORDS = listOf("next", "다음", "forward", "skip next", "skip_next")
-        private val PREV_KEYWORDS = listOf("prev", "previous", "이전", "back", "rewind", "skip prev")
-        private val PLAY_PAUSE_KEYWORDS = listOf("play", "pause", "재생", "일시정지", "중지")
+        private val NEXT_KEYWORDS = listOf("next", "다음", "forward", "skip next", "skip_next", "앞으로")
+        private val PREV_KEYWORDS = listOf("prev", "previous", "이전", "back", "rewind", "skip prev", "뒤로")
+        private val PLAY_PAUSE_KEYWORDS = listOf("play", "pause", "재생", "일시정지", "일시 중지", "중지", "정지")
+
+        private val IGNORED_HOST_PACKAGES = setOf(
+            "com.google.android.projection.gearhead", // Android Auto host mirror session
+            "com.android.systemui",
+            "com.android.bluetooth",
+            "com.google.android.gms"
+        )
+
+        fun isIgnoredPackage(candidatePkg: String?, ownPkg: String): Boolean {
+            if (candidatePkg.isNullOrBlank()) return true
+            return candidatePkg == ownPkg || candidatePkg in IGNORED_HOST_PACKAGES
+        }
 
         fun getNotificationActions(packageName: String?): NotificationMediaActions? {
             if (packageName.isNullOrBlank()) return null

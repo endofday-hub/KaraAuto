@@ -116,6 +116,28 @@ class MediaTracker private constructor(context: Context) {
     var ignoreSelfMediaKeyUntilMs: Long = 0L
         private set
 
+    @Volatile
+    var lastTransportDebug: String = "idle"
+        private set
+
+    fun getControlDiagnosticSummary(): String {
+        val ctrl = activeController
+        val pkg = ctrl?.packageName ?: "none"
+        val actions = ctrl?.playbackState?.actions ?: 0L
+        val actFlags = buildString {
+            if ((actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L) append("P")
+            if ((actions and PlaybackState.ACTION_PLAY_PAUSE) != 0L ||
+                (actions and PlaybackState.ACTION_PLAY) != 0L ||
+                (actions and PlaybackState.ACTION_PAUSE) != 0L
+            ) append("C")
+            if ((actions and PlaybackState.ACTION_SKIP_TO_NEXT) != 0L) append("N")
+            if (isEmpty()) append("-")
+        }
+        val notif = MediaListenerService.getNotificationActions(ctrl?.packageName ?: lastMusicPackage)
+        val nFlags = "${if (notif?.prev != null) "P" else "-"}${if (notif?.playPause != null) "C" else "-"}${if (notif?.next != null) "N" else "-"}"
+        return "NLS:${if (MediaListenerService.isConnected) "ON" else "OFF"} · $pkg · A:$actFlags · N:$nFlags · $lastTransportDebug"
+    }
+
     fun getActiveController(): MediaController? {
         // Always prefer a fresh active session to avoid talking to a stale/dead controller
         val fresh = queryBestActiveController()
@@ -141,18 +163,18 @@ class MediaTracker private constructor(context: Context) {
         return try {
             val component = ComponentName(appContext, MediaListenerService::class.java)
             val controllers = sessionManager.getActiveSessions(component)
-                .filter { it.packageName != appContext.packageName }
+                .filter { !MediaListenerService.isIgnoredPackage(it.packageName, appContext.packageName) }
             if (controllers.isNotEmpty()) {
                 MediaListenerService.selectBestController(controllers, lastMusicPackage)
             } else {
                 val cached = MediaListenerService.getCachedNotificationControllers()
-                    .filter { it.packageName != appContext.packageName }
+                    .filter { !MediaListenerService.isIgnoredPackage(it.packageName, appContext.packageName) }
                 MediaListenerService.selectBestController(cached, lastMusicPackage)
             }
         } catch (e: SecurityException) {
             Log.w(TAG, "queryBestActiveController SecurityException: ${e.message}")
             val cached = MediaListenerService.getCachedNotificationControllers()
-                .filter { it.packageName != appContext.packageName }
+                .filter { !MediaListenerService.isIgnoredPackage(it.packageName, appContext.packageName) }
             MediaListenerService.selectBestController(cached, lastMusicPackage)
         }
     }
@@ -182,52 +204,80 @@ class MediaTracker private constructor(context: Context) {
         play()
     }
 
-    fun play(): Boolean {
-        val controller = getActiveController()
-        if (controller != null) {
-            val actions = controller.playbackState?.actions ?: 0L
-            Log.d(TAG, "play -> pkg=${controller.packageName} actions=$actions")
-            if ((actions and PlaybackState.ACTION_PLAY) != 0L || (actions and PlaybackState.ACTION_PLAY_PAUSE) != 0L) {
-                try {
-                    controller.transportControls.play()
-                    return true
-                } catch (e: Exception) {
-                    Log.w(TAG, "play transportControls failed: ${e.message}")
-                }
-            }
-            if (dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PLAY)) return true
-            if (sendNotificationAction(controller.packageName, ActionType.PLAY_PAUSE)) return true
-            try {
-                controller.transportControls.play()
-                return true
-            } catch (_: Exception) { }
-        }
-        if (sendNotificationAction(lastMusicPackage, ActionType.PLAY_PAUSE)) return true
-        return dispatchSystemMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
+    fun play(source: String = "UI"): Boolean {
+        return dispatchPlayPause(targetPlay = true, source = source)
     }
 
-    fun pause(): Boolean {
+    fun pause(source: String = "UI"): Boolean {
+        return dispatchPlayPause(targetPlay = false, source = source)
+    }
+
+    private fun dispatchPlayPause(targetPlay: Boolean, source: String): Boolean {
+        val label = if (targetPlay) "PLAY" else "PAUSE"
+        val keyCode = if (targetPlay) KeyEvent.KEYCODE_MEDIA_PLAY else KeyEvent.KEYCODE_MEDIA_PAUSE
+        val actionFlag = if (targetPlay) PlaybackState.ACTION_PLAY else PlaybackState.ACTION_PAUSE
+
         val controller = getActiveController()
         if (controller != null) {
+            val pkg = controller.packageName
+            val beforeState = controller.playbackState?.state ?: PlaybackState.STATE_NONE
             val actions = controller.playbackState?.actions ?: 0L
-            Log.d(TAG, "pause -> pkg=${controller.packageName} actions=$actions")
-            if ((actions and PlaybackState.ACTION_PAUSE) != 0L || (actions and PlaybackState.ACTION_PLAY_PAUSE) != 0L) {
+            val advertised = (actions and actionFlag) != 0L || (actions and PlaybackState.ACTION_PLAY_PAUSE) != 0L
+            Log.d(TAG, "$source:$label -> pkg=$pkg state=$beforeState advertised=$advertised actions=$actions")
+
+            if (advertised) {
                 try {
-                    controller.transportControls.pause()
+                    if (targetPlay) controller.transportControls.play()
+                    else controller.transportControls.pause()
+                    lastTransportDebug = "$source:$label->T1($pkg)"
+                    schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source)
                     return true
                 } catch (e: Exception) {
-                    Log.w(TAG, "pause transportControls failed: ${e.message}")
+                    Log.w(TAG, "$label Tier 1 failed: ${e.message}")
                 }
             }
-            if (dispatchMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PAUSE)) return true
-            if (sendNotificationAction(controller.packageName, ActionType.PLAY_PAUSE)) return true
-            try {
-                controller.transportControls.pause()
+
+            if (sendNotificationAction(pkg, ActionType.PLAY_PAUSE)) {
+                lastTransportDebug = "$source:$label->T3($pkg)"
                 return true
-            } catch (_: Exception) { }
+            }
+            if (dispatchMediaKey(controller, keyCode)) {
+                lastTransportDebug = "$source:$label->T2($pkg)"
+                return true
+            }
         }
-        if (sendNotificationAction(lastMusicPackage, ActionType.PLAY_PAUSE)) return true
-        return dispatchSystemMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
+
+        if (sendNotificationAction(lastMusicPackage, ActionType.PLAY_PAUSE)) {
+            lastTransportDebug = "$source:$label->T3(last)"
+            return true
+        }
+        val sysOk = dispatchSystemMediaKey(keyCode)
+        lastTransportDebug = "$source:$label->T4($sysOk)"
+        return sysOk
+    }
+
+    private fun schedulePlayPauseFallback(
+        pkg: String,
+        beforeState: Int,
+        keyCode: Int,
+        label: String,
+        source: String
+    ) {
+        handler.postDelayed({
+            val fresh = queryBestActiveController()
+            val afterState = fresh?.playbackState?.state ?: PlaybackState.STATE_NONE
+            if (fresh != null && fresh.packageName == pkg && afterState == beforeState) {
+                Log.d(TAG, "$source:$label no state change after 450ms -> trying fallback")
+                if (sendNotificationAction(pkg, ActionType.PLAY_PAUSE)) {
+                    lastTransportDebug = "$source:$label->T1_NOOP->T3"
+                } else if (dispatchMediaKey(fresh, keyCode)) {
+                    lastTransportDebug = "$source:$label->T1_NOOP->T2"
+                } else {
+                    val sysOk = dispatchSystemMediaKey(keyCode)
+                    lastTransportDebug = "$source:$label->T1_NOOP->T4($sysOk)"
+                }
+            }
+        }, 450L)
     }
 
     fun stop(): Boolean {
@@ -240,25 +290,27 @@ class MediaTracker private constructor(context: Context) {
         }
     }
 
-    fun togglePlayPause(): Boolean {
+    fun togglePlayPause(source: String = "UI"): Boolean {
         val controller = getActiveController()
         val isPlaying = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
-        return if (isPlaying) pause() else play()
+        return if (isPlaying) pause(source) else play(source)
     }
 
-    fun skipToNext(): Boolean {
+    fun skipToNext(source: String = "UI"): Boolean {
         return dispatchSkip(
             actionFlag = PlaybackState.ACTION_SKIP_TO_NEXT,
             keyCode = KeyEvent.KEYCODE_MEDIA_NEXT,
-            actionType = ActionType.NEXT
+            actionType = ActionType.NEXT,
+            source = source
         ) { it.transportControls.skipToNext() }
     }
 
-    fun skipToPrevious(): Boolean {
+    fun skipToPrevious(source: String = "UI"): Boolean {
         return dispatchSkip(
             actionFlag = PlaybackState.ACTION_SKIP_TO_PREVIOUS,
             keyCode = KeyEvent.KEYCODE_MEDIA_PREVIOUS,
-            actionType = ActionType.PREV
+            actionType = ActionType.PREV,
+            source = source
         ) { it.transportControls.skipToPrevious() }
     }
 
@@ -268,52 +320,94 @@ class MediaTracker private constructor(context: Context) {
         actionFlag: Long,
         keyCode: Int,
         actionType: ActionType,
+        source: String,
         transportCall: (MediaController) -> Unit
     ): Boolean {
         val controller = getActiveController()
         if (controller != null) {
             val pkg = controller.packageName
+            val beforeState = controller.playbackState?.state ?: PlaybackState.STATE_NONE
+            val beforePos = controller.playbackState?.position ?: -1L
+            val beforeTitle = controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+                ?: controller.metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
             val actions = controller.playbackState?.actions ?: 0L
             val advertised = (actions and actionFlag) != 0L
-            Log.d(TAG, "skip($actionType) -> pkg=$pkg advertised=$advertised actions=$actions state=${controller.playbackState?.state}")
+            Log.d(TAG, "$source:skip($actionType) -> pkg=$pkg advertised=$advertised actions=$actions state=$beforeState pos=$beforePos")
 
-            // Tier 1: TransportControls when player advertises the skip action
+            // Tier 1: TransportControls + auto-verify fallback if silently ignored
             if (advertised) {
                 try {
                     transportCall(controller)
+                    lastTransportDebug = "$source:$actionType->T1($pkg)"
+                    scheduleSkipFallback(pkg, beforeState, beforePos, beforeTitle, keyCode, actionType, source)
                     return true
                 } catch (e: Exception) {
                     Log.w(TAG, "Tier 1 transportControls failed for $pkg: ${e.message}")
                 }
             }
 
+            // Tier 3: Notification PendingIntent (reliable on Apple Music / Bugs / YTM / Spotify)
+            if (sendNotificationAction(pkg, actionType)) {
+                lastTransportDebug = "$source:$actionType->T3($pkg)"
+                return true
+            }
+
             // Tier 2: Properly timestamped MediaController media button event
             if (dispatchMediaKey(controller, keyCode)) {
-                Log.d(TAG, "Tier 2 dispatchMediaButtonEvent sent to $pkg")
+                lastTransportDebug = "$source:$actionType->T2($pkg)"
                 return true
             }
 
-            // Tier 3: Notification PendingIntent (bypasses MediaSession quirks on Bugs/YTM/Spotify/ReVanced)
-            if (sendNotificationAction(pkg, actionType)) {
-                Log.d(TAG, "Tier 3 notification PendingIntent sent to $pkg")
-                return true
-            }
-
-            // Last-ditch unguarded transportControls call
             try {
                 transportCall(controller)
+                lastTransportDebug = "$source:$actionType->T1u($pkg)"
                 return true
             } catch (_: Exception) { }
         }
 
-        // Fallback if no active MediaController: try cached notification PendingIntent
         if (sendNotificationAction(lastMusicPackage, actionType)) {
-            Log.d(TAG, "Tier 3 fallback notification PendingIntent sent")
+            lastTransportDebug = "$source:$actionType->T3(last)"
             return true
         }
 
-        // Tier 4: System AudioManager media key with loop-prevention guard
-        return dispatchSystemMediaKey(keyCode)
+        val sysOk = dispatchSystemMediaKey(keyCode)
+        lastTransportDebug = "$source:$actionType->T4($sysOk)"
+        return sysOk
+    }
+
+    private fun scheduleSkipFallback(
+        pkg: String,
+        beforeState: Int,
+        beforePos: Long,
+        beforeTitle: String?,
+        keyCode: Int,
+        actionType: ActionType,
+        source: String
+    ) {
+        handler.postDelayed({
+            val fresh = queryBestActiveController() ?: return@postDelayed
+            if (fresh.packageName != pkg) return@postDelayed
+            val afterState = fresh.playbackState?.state ?: PlaybackState.STATE_NONE
+            val afterPos = fresh.playbackState?.position ?: -1L
+            val afterTitle = fresh.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+                ?: fresh.metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+
+            val trackChanged = afterTitle != beforeTitle
+            val stateChanged = afterState != beforeState
+            val posJumped = beforePos >= 0L && afterPos >= 0L && (afterPos < beforePos - 1000L || afterPos > beforePos + 3000L)
+
+            if (!trackChanged && !stateChanged && !posJumped) {
+                Log.d(TAG, "$source:skip($actionType) ignored by $pkg after 650ms -> trying fallback")
+                if (sendNotificationAction(pkg, actionType)) {
+                    lastTransportDebug = "$source:$actionType->T1_NOOP->T3"
+                } else if (dispatchMediaKey(fresh, keyCode)) {
+                    lastTransportDebug = "$source:$actionType->T1_NOOP->T2"
+                } else {
+                    val sysOk = dispatchSystemMediaKey(keyCode)
+                    lastTransportDebug = "$source:$actionType->T1_NOOP->T4($sysOk)"
+                }
+            }
+        }, 650L)
     }
 
     private fun sendNotificationAction(preferredPkg: String?, type: ActionType): Boolean {

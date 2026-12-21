@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvAaDelay: TextView
     private lateinit var btnJumpToCurrent: Button
     private lateinit var btnPlayPause: Button
+    private lateinit var tvControlDiag: TextView
     private lateinit var prefs: SharedPreferences
 
     private var lastScrolledIndex = -1
@@ -132,6 +133,7 @@ class MainActivity : AppCompatActivity() {
         divider = findViewById(R.id.divider)
         btnJumpToCurrent = findViewById(R.id.btn_jump_to_current)
         btnPlayPause = findViewById(R.id.btn_play_pause)
+        tvControlDiag = findViewById(R.id.tv_control_diag)
 
         ivAlbumArt.clipToOutline = true
         setupScrollDetection()
@@ -143,12 +145,15 @@ class MainActivity : AppCompatActivity() {
         // Transport controls for phone mount
         findViewById<Button>(R.id.btn_prev_track).setOnClickListener {
             if (!mediaTracker.skipToPrevious()) showControlFailureToast()
+            tvControlDiag.text = mediaTracker.getControlDiagnosticSummary()
         }
         btnPlayPause.setOnClickListener {
             if (!mediaTracker.togglePlayPause()) showControlFailureToast()
+            tvControlDiag.text = mediaTracker.getControlDiagnosticSummary()
         }
         findViewById<Button>(R.id.btn_next_track).setOnClickListener {
             if (!mediaTracker.skipToNext()) showControlFailureToast()
+            tvControlDiag.text = mediaTracker.getControlDiagnosticSummary()
         }
 
         // Sync bar toggle & controls
@@ -379,6 +384,7 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         getString(R.string.btn_play)
                     }
+                    tvControlDiag.text = mediaTracker.getControlDiagnosticSummary()
 
                     if (state.track != null) {
                         tvAppTitle.text = state.track.title

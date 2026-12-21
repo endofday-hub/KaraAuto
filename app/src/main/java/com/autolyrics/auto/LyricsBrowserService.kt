@@ -127,7 +127,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
                 MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
                     MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS
             )
-            setCallback(SessionCallback())
+            setCallback(SessionCallback(), handler)
             isActive = true
         }
         sessionToken = mediaSession.sessionToken
@@ -812,7 +812,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
                     }
                     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
                     KeyEvent.KEYCODE_HEADSETHOOK -> {
-                        mediaTracker.togglePlayPause()
+                        mediaTracker.togglePlayPause(source = "AA_KEY")
                         return true
                     }
                     KeyEvent.KEYCODE_MEDIA_STOP -> {
@@ -825,21 +825,21 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
         }
 
         override fun onPlay() {
-            mediaTracker.play()
+            mediaTracker.play(source = "AA")
         }
 
         override fun onPause() {
-            mediaTracker.pause()
+            mediaTracker.pause(source = "AA")
         }
 
         override fun onSkipToNext() {
-            if (mediaTracker.skipToNext()) {
+            if (mediaTracker.skipToNext(source = "AA")) {
                 showSkipFeedback(PlaybackStateCompat.STATE_SKIPPING_TO_NEXT)
             }
         }
 
         override fun onSkipToPrevious() {
-            if (mediaTracker.skipToPrevious()) {
+            if (mediaTracker.skipToPrevious(source = "AA")) {
                 showSkipFeedback(PlaybackStateCompat.STATE_SKIPPING_TO_PREVIOUS)
             }
         }
