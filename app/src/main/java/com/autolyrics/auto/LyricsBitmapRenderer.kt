@@ -1,5 +1,6 @@
 package com.autolyrics.auto
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,6 +17,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
+import com.autolyrics.R
 import com.autolyrics.model.AlbumColors
 import com.autolyrics.model.LyricLine
 import com.autolyrics.model.LyricsState
@@ -44,6 +46,7 @@ object LyricsBitmapRenderer {
     }
 
     fun render(
+        context: Context,
         state: LyricsState,
         lineIdx: Int,
         wordIdx: Int,
@@ -60,10 +63,10 @@ object LyricsBitmapRenderer {
         }
 
         val currentText = when (state.status) {
-            LyricsStatus.NO_MEDIA -> "재생 중인 곡 없음"
-            LyricsStatus.LOADING -> "가사 불러오는 중…"
-            LyricsStatus.NOT_FOUND -> "가사를 찾을 수 없습니다"
-            LyricsStatus.ERROR -> "가사 오류 · 네트워크 확인"
+            LyricsStatus.NO_MEDIA -> context.getString(R.string.aa_no_media_card)
+            LyricsStatus.LOADING -> context.getString(R.string.status_loading)
+            LyricsStatus.NOT_FOUND -> context.getString(R.string.aa_not_found)
+            LyricsStatus.ERROR -> context.getString(R.string.aa_error)
             LyricsStatus.FOUND, LyricsStatus.PLAIN_ONLY -> currentLine?.text?.ifBlank { "♪" } ?: "♪"
         }
 
@@ -108,7 +111,7 @@ object LyricsBitmapRenderer {
         val headerText = if (track != null) {
             if (track.artist.isNotBlank()) "${track.title}  ·  ${track.artist}" else track.title
         } else {
-            "Auto Lyrics"
+            context.getString(R.string.app_name)
         }
         val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(200, 255, 255, 255)

@@ -349,19 +349,19 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btn_quick_minus_1s).setOnClickListener {
             mediaTracker.adjustOffset(-1000)
-            showSyncStatus("오프셋: ${formatOffset(mediaTracker.state.value.offsetMs)}")
+            showSyncStatus(getString(R.string.sync_offset_status, formatOffset(mediaTracker.state.value.offsetMs)))
         }
         findViewById<Button>(R.id.btn_quick_minus_half).setOnClickListener {
             mediaTracker.adjustOffset(-500)
-            showSyncStatus("오프셋: ${formatOffset(mediaTracker.state.value.offsetMs)}")
+            showSyncStatus(getString(R.string.sync_offset_status, formatOffset(mediaTracker.state.value.offsetMs)))
         }
         findViewById<Button>(R.id.btn_quick_plus_half).setOnClickListener {
             mediaTracker.adjustOffset(500)
-            showSyncStatus("오프셋: ${formatOffset(mediaTracker.state.value.offsetMs)}")
+            showSyncStatus(getString(R.string.sync_offset_status, formatOffset(mediaTracker.state.value.offsetMs)))
         }
         findViewById<Button>(R.id.btn_quick_plus_1s).setOnClickListener {
             mediaTracker.adjustOffset(1000)
-            showSyncStatus("오프셋: ${formatOffset(mediaTracker.state.value.offsetMs)}")
+            showSyncStatus(getString(R.string.sync_offset_status, formatOffset(mediaTracker.state.value.offsetMs)))
         }
 
         lifecycleScope.launch {
@@ -372,20 +372,24 @@ class MainActivity : AppCompatActivity() {
                     updateAlbumArt(state)
                     applyThemeColors(state.albumColors)
 
-                    btnPlayPause.text = if (state.isPlaying) "⏸  일시정지" else "▶  재생"
+                    btnPlayPause.text = if (state.isPlaying) {
+                        getString(R.string.btn_pause)
+                    } else {
+                        getString(R.string.btn_play)
+                    }
 
                     if (state.track != null) {
                         tvAppTitle.text = state.track.title
-                        tvAppSubtitle.text = state.track.artist.ifBlank { "Unknown Artist" }
+                        tvAppSubtitle.text = state.track.artist.ifBlank { getString(R.string.unknown_artist) }
                     } else {
-                        tvAppTitle.text = "Auto Lyrics"
-                        tvAppSubtitle.text = "Android Auto 가사"
+                        tvAppTitle.text = getString(R.string.app_name)
+                        tvAppSubtitle.text = getString(R.string.app_subtitle_aa)
                     }
 
                     if (state.source.isNotBlank()) {
                         val subSuffix = when {
-                            subtitleMode == LyricsPronunciation.MODE_PRON_KO && state.translatedLines != null -> "한글발음"
-                            subtitleMode == LyricsPronunciation.MODE_PRON_EN && state.translatedLines != null -> "영문발음"
+                            subtitleMode == LyricsPronunciation.MODE_PRON_KO && state.translatedLines != null -> getString(R.string.badge_pron_ko)
+                            subtitleMode == LyricsPronunciation.MODE_PRON_EN && state.translatedLines != null -> getString(R.string.badge_pron_en)
                             subtitleMode == LyricsPronunciation.MODE_TRANSLATE && state.detectedLanguage != null -> "${state.detectedLanguage}→$translationTargetLang"
                             else -> null
                         }
@@ -407,19 +411,19 @@ class MainActivity : AppCompatActivity() {
                     when (state.status) {
                         LyricsStatus.NO_MEDIA -> {
                             lineStartOffsets = IntArray(0)
-                            tvLyrics.text = "노래를 재생하면 여기에 가사가 표시됩니다.\n\nYouTube Music · Apple Music · Spotify 지원\nAndroid Auto에서도 대형 가사로 볼 수 있습니다."
+                            tvLyrics.text = getString(R.string.main_no_media)
                         }
                         LyricsStatus.LOADING -> {
                             lineStartOffsets = IntArray(0)
-                            tvLyrics.text = "가사 불러오는 중…"
+                            tvLyrics.text = getString(R.string.status_loading)
                         }
                         LyricsStatus.NOT_FOUND -> {
                             lineStartOffsets = IntArray(0)
-                            tvLyrics.text = "이 곡의 가사를 찾을 수 없습니다.\n\n설정(⚙)에서 가사 소스 우선순위를 바꾸거나 '다시 찾기'를 눌러보세요."
+                            tvLyrics.text = getString(R.string.main_not_found)
                         }
                         LyricsStatus.ERROR -> {
                             lineStartOffsets = IntArray(0)
-                            tvLyrics.text = "가사를 불러오지 못했습니다.\n네트워크 연결을 확인해 주세요."
+                            tvLyrics.text = getString(R.string.main_error)
                         }
                         LyricsStatus.FOUND -> {
                             renderSyncedLyrics(state)
@@ -438,7 +442,8 @@ class MainActivity : AppCompatActivity() {
         lineStartOffsets = IntArray(0)
         val hasTrans = state.translatedLines != null
         val sb = SpannableStringBuilder()
-        sb.append("ℹ 싱크 정보 없는 일반 가사\n\n")
+        sb.append(getString(R.string.plain_lyrics_header))
+        sb.append("\n\n")
         val dimColor = state.albumColors?.textDim ?: DEFAULT_DIM
         state.lines.forEachIndexed { i, line ->
             sb.append("${line.text}\n")
@@ -503,7 +508,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateDelayDisplay(offsetMs: Long) {
-        tvDelay.text = "싱크: ${formatOffset(offsetMs)}"
+        tvDelay.text = getString(R.string.label_sync_offset, formatOffset(offsetMs))
     }
 
     private fun renderSyncedLyrics(state: LyricsState) {
@@ -593,7 +598,7 @@ class MainActivity : AppCompatActivity() {
             tvStatus.visibility = View.GONE
             btnPermission.visibility = View.GONE
         } else {
-            tvStatus.text = "⚠  알림 접근 권한이 필요합니다"
+            tvStatus.text = getString(R.string.status_permission_required)
             tvStatus.setBackgroundResource(R.drawable.bg_status_warn)
             tvStatus.visibility = View.VISIBLE
             btnPermission.visibility = View.VISIBLE
@@ -702,7 +707,7 @@ class MainActivity : AppCompatActivity() {
     private fun onTapSyncPressed() {
         val state = mediaTracker.state.value
         if (state.status != LyricsStatus.FOUND || !state.isPlaying) {
-            showSyncStatus("싱크 가사 곡을 먼저 재생하세요")
+            showSyncStatus(getString(R.string.tap_sync_prompt_play))
             return
         }
 
@@ -712,9 +717,9 @@ class MainActivity : AppCompatActivity() {
             val nextIdx = (state.currentIndex + 1).coerceAtMost(state.lines.size - 1)
             tapSyncTargetLineIndex = nextIdx
             setTapSyncActiveStyle(true)
-            btnTapSync.text = "탭 (1/3)"
+            btnTapSync.text = getString(R.string.tap_sync_step, 1)
             val lineText = state.lines.getOrNull(nextIdx)?.text?.take(40) ?: "…"
-            showSyncStatus("이 소절 들릴 때 탭:\n\"$lineText\"")
+            showSyncStatus(getString(R.string.tap_sync_listen, lineText))
         } else {
             val targetLine = state.lines.getOrNull(tapSyncTargetLineIndex)
             if (targetLine != null && targetLine.timeMs > 0) {
@@ -725,15 +730,15 @@ class MainActivity : AppCompatActivity() {
             if (tapSyncOffsets.size >= 3) {
                 val avgOffset = tapSyncOffsets.average().toLong()
                 mediaTracker.setOffset(avgOffset)
-                showSyncStatus("싱크 완료: ${formatOffset(avgOffset)}")
+                showSyncStatus(getString(R.string.tap_sync_done, formatOffset(avgOffset)))
                 tapSyncActive = false
                 setTapSyncActiveStyle(false)
-                btnTapSync.text = "탭 싱크"
+                btnTapSync.text = getString(R.string.btn_tap_sync)
             } else {
                 tapSyncTargetLineIndex = (tapSyncTargetLineIndex + 1).coerceAtMost(state.lines.size - 1)
-                btnTapSync.text = "탭 (${tapSyncOffsets.size + 1}/3)"
+                btnTapSync.text = getString(R.string.tap_sync_step, tapSyncOffsets.size + 1)
                 val lineText = state.lines.getOrNull(tapSyncTargetLineIndex)?.text?.take(40) ?: "…"
-                showSyncStatus("이 소절 들릴 때 탭:\n\"$lineText\"")
+                showSyncStatus(getString(R.string.tap_sync_listen, lineText))
             }
         }
     }

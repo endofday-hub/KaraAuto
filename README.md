@@ -1,4 +1,4 @@
-# KaraAuto (Auto Lyrics Korean Edition)
+# KaraAuto
 
 **English** | [한국어](README.ko.md)
 
@@ -110,7 +110,7 @@ Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 
 ### First-Time Setup on Phone / Android Auto
 1. Install the APK on your Android device.
-2. Open **Auto Lyrics** and grant **Notification Access** so it can detect and control active media players.
+2. Open **KaraAuto** and grant **Notification Access** so it can detect and control active media players.
 3. For sideloaded apps on Android Auto:
    - Open **Android Auto** settings → tap **Version** 10 times to enable Developer mode.
    - Open **Developer settings** → enable **Unknown sources**.

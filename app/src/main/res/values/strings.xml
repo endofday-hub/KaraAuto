@@ -1,4 +1,95 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Auto Lyrics</string>
+    <string name="app_name">KaraAuto</string>
+    <string name="aa_service_label">KaraAuto</string>
+    <string name="app_subtitle_aa">Android Auto Lyrics</string>
+
+    <!-- Top bar & permissions -->
+    <string name="btn_fullscreen">Full</string>
+    <string name="btn_sync">Sync</string>
+    <string name="cd_settings">Settings</string>
+    <string name="btn_grant_permission">Grant Notification Access</string>
+    <string name="status_permission_required">⚠  Notification access is required</string>
+
+    <!-- Settings panel -->
+    <string name="section_phone_lyrics">Phone Lyrics</string>
+    <string name="font_sans">Sans</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_mono">Mono</string>
+    <string name="font_cursive">Script</string>
+
+    <string name="section_aa_mode">Android Auto Display Mode</string>
+    <string name="aa_mode_art">Big Card</string>
+    <string name="aa_mode_title">Title Lyrics</string>
+    <string name="aa_mode_classic">Classic</string>
+    <string name="switch_aa_karaoke">AA Karaoke (Word Highlight)</string>
+    <string name="switch_aa_header">Show Track Info in AA List</string>
+    <string name="label_aa_sync">AA Sync</string>
+
+    <string name="section_providers">Lyrics Sources (Genie → MXM → LRCLIB)</string>
+    <string name="btn_refetch">Retry</string>
+    <string name="preset_korean_first">Korean First</string>
+    <string name="preset_global_first">Global / Karaoke</string>
+    <string name="provider_genie">Genie</string>
+    <string name="provider_mxm">MXM</string>
+    <string name="provider_lrclib">LRCLIB</string>
+    <string name="provider_synclrc">Sync</string>
+
+    <string name="section_secondary_line">Secondary Line (Pronunciation · Translation)</string>
+    <string name="sub_pron_ko">Hangul</string>
+    <string name="sub_pron_en">Romanize</string>
+    <string name="sub_translate">Translate</string>
+    <string name="sub_off">Off</string>
+    <string name="label_trans_lang">Target Language</string>
+    <string name="lang_ko">Korean</string>
+    <string name="lang_en">English</string>
+
+    <string name="badge_pron_ko">Hangul</string>
+    <string name="badge_pron_en">ABC</string>
+
+    <!-- Lyrics states -->
+    <string name="main_no_media">Play a song to see lyrics here.\n\nSupports YouTube Music · Apple Music · Spotify\nLarge lyrics are also shown on Android Auto.</string>
+    <string name="status_loading">Loading lyrics…</string>
+    <string name="main_not_found">No lyrics found for this track.\n\nTry switching source priority in Settings (⚙) or tap Retry.</string>
+    <string name="main_error">Failed to load lyrics.\nPlease check your internet connection.</string>
+    <string name="plain_lyrics_header">ℹ Unsynced plain lyrics</string>
+    <string name="unknown_artist">Unknown Artist</string>
+
+    <!-- Scroll & sync controls -->
+    <string name="btn_jump_to_current">↓ Jump to Current</string>
+    <string name="label_sync_offset">Sync: %1$s</string>
+    <string name="btn_reset">Reset</string>
+    <string name="btn_tap_sync">Tap Sync</string>
+    <string name="tap_sync_prompt_play">Play a synced song first</string>
+    <string name="tap_sync_step">Tap (%1$d/3)</string>
+    <string name="tap_sync_listen">Tap when you hear:\n\"%1$s\"</string>
+    <string name="tap_sync_done">Synced: %1$s</string>
+    <string name="sync_offset_status">Offset: %1$s</string>
+
+    <!-- Transport controls -->
+    <string name="btn_prev_track">⏮  Prev</string>
+    <string name="btn_play">▶  Play</string>
+    <string name="btn_pause">⏸  Pause</string>
+    <string name="btn_next_track">Next  ⏭</string>
+    <string name="perf_btn_prev">⏮ Prev</string>
+    <string name="perf_btn_play">▶ Play</string>
+    <string name="perf_btn_pause">⏸ Pause</string>
+    <string name="perf_btn_next">Next ⏭</string>
+
+    <!-- Performance mode -->
+    <string name="perf_no_media">Play a song</string>
+    <string name="perf_not_found">No lyrics found</string>
+    <string name="perf_error">Error loading lyrics</string>
+    <string name="perf_tap_hint">Tap screen to show controls / close</string>
+
+    <!-- Android Auto browse & bitmap strings -->
+    <string name="aa_no_permission">Please grant notification access on your phone</string>
+    <string name="aa_waiting">Waiting for YouTube Music · Apple Music · Spotify</string>
+    <string name="aa_no_media_card">No song playing</string>
+    <string name="aa_not_found">No lyrics found for this track</string>
+    <string name="aa_error">Lyrics error · Check connection</string>
+    <string name="aa_sync_menu_title">⟳ Lyrics Sync</string>
+    <string name="aa_sync_menu_sub">Current offset: %1$s</string>
+    <string name="aa_sync_offset_item">AA Offset: %1$s</string>
+    <string name="aa_sync_reset_item">↺ Reset (0ms)</string>
 </resources>

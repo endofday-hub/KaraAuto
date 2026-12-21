@@ -14,6 +14,7 @@ import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.view.KeyEvent
 import androidx.media.MediaBrowserServiceCompat
+import com.autolyrics.R
 import com.autolyrics.media.MediaListenerService
 import com.autolyrics.media.MediaTracker
 import com.autolyrics.model.LyricLine
@@ -120,7 +121,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
         aaWindowSize = prefs.getInt(PREF_WINDOW_SIZE, DEFAULT_WINDOW_SIZE).coerceIn(3, 7)
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
 
-        mediaSession = MediaSessionCompat(this, "AutoLyrics").apply {
+        mediaSession = MediaSessionCompat(this, "KaraAuto").apply {
             setFlags(
                 MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
                     MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS
@@ -205,28 +206,34 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
         when (state.status) {
             LyricsStatus.NO_MEDIA -> {
                 val message = if (!MediaListenerService.isConnected) {
-                    "폰에서 알림 접근 권한을 허용해 주세요"
+                    getString(R.string.aa_no_permission)
                 } else {
-                    "YouTube Music · Apple Music · Spotify 재생 대기 중"
+                    getString(R.string.aa_waiting)
                 }
                 items.add(buildTextItem("no_media", message))
             }
             LyricsStatus.LOADING -> {
                 if (aaShowHeader) addTrackHeader(state, items)
-                items.add(buildTextItem("loading", "가사 불러오는 중…"))
+                items.add(buildTextItem("loading", getString(R.string.status_loading)))
             }
             LyricsStatus.NOT_FOUND -> {
                 if (aaShowHeader) addTrackHeader(state, items)
-                items.add(buildTextItem("not_found", "이 곡의 가사를 찾을 수 없습니다"))
+                items.add(buildTextItem("not_found", getString(R.string.aa_not_found)))
             }
             LyricsStatus.ERROR -> {
                 if (aaShowHeader) addTrackHeader(state, items)
-                items.add(buildTextItem("error", "가사 로딩 오류 · 네트워크 확인"))
+                items.add(buildTextItem("error", getString(R.string.aa_error)))
             }
             LyricsStatus.FOUND -> {
                 if (aaShowHeader) addTrackHeader(state, items)
                 buildWindowedLyrics(state, items)
-                items.add(buildBrowsableItem(SYNC_MENU_ID, "⟳ 가사 싱크", "현재 오프셋: ${formatOffset(aaOffsetMs)}"))
+                items.add(
+                    buildBrowsableItem(
+                        SYNC_MENU_ID,
+                        getString(R.string.aa_sync_menu_title),
+                        getString(R.string.aa_sync_menu_sub, formatOffset(aaOffsetMs))
+                    )
+                )
             }
             LyricsStatus.PLAIN_ONLY -> {
                 if (aaShowHeader) addTrackHeader(state, items)
@@ -248,7 +255,13 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
                         items.add(buildTextItem("line_$i", "$prefix$text", subtitle = trans))
                     }
                 }
-                items.add(buildBrowsableItem(SYNC_MENU_ID, "⟳ 가사 싱크", "현재 오프셋: ${formatOffset(aaOffsetMs)}"))
+                items.add(
+                    buildBrowsableItem(
+                        SYNC_MENU_ID,
+                        getString(R.string.aa_sync_menu_title),
+                        getString(R.string.aa_sync_menu_sub, formatOffset(aaOffsetMs))
+                    )
+                )
             }
         }
 
@@ -259,7 +272,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
         state: LyricsState,
         items: MutableList<MediaBrowserCompat.MediaItem>
     ) {
-        items.add(buildTextItem("sync_offset", "AA 오프셋: ${formatOffset(aaOffsetMs)}"))
+        items.add(buildTextItem("sync_offset", getString(R.string.aa_sync_offset_item, formatOffset(aaOffsetMs))))
 
         if (state.lines.isNotEmpty()) {
             val posMs = getAaPositionMs()
@@ -281,7 +294,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
 
         items.add(buildTextItem(SYNC_MINUS_ID, "⏪ − 50ms"))
         items.add(buildTextItem(SYNC_PLUS_ID, "⏩ + 50ms"))
-        items.add(buildTextItem(SYNC_RESET_ID, "↺ 초기화 (0ms)"))
+        items.add(buildTextItem(SYNC_RESET_ID, getString(R.string.aa_sync_reset_item)))
     }
 
     private fun addTrackHeader(
@@ -517,9 +530,9 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
                     }
                 } else ""
             }
-            LyricsStatus.LOADING -> "가사 불러오는 중…"
-            LyricsStatus.NOT_FOUND -> "가사를 찾을 수 없음"
-            LyricsStatus.ERROR -> "가사 로딩 오류"
+            LyricsStatus.LOADING -> getString(R.string.status_loading)
+            LyricsStatus.NOT_FOUND -> getString(R.string.aa_not_found)
+            LyricsStatus.ERROR -> getString(R.string.aa_error)
             LyricsStatus.NO_MEDIA -> ""
         }
 
@@ -532,7 +545,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
         } else ""
 
         val trackLabel = when {
-            track == null -> "Auto Lyrics"
+            track == null -> getString(R.string.app_name)
             track.artist.isNotBlank() -> "${track.title} · ${track.artist}"
             else -> track.title
         }
@@ -546,7 +559,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
 
         when (aaDisplayMode) {
             DISPLAY_MODE_TITLE_SWAP, DISPLAY_MODE_ART_OVERLAY -> {
-                val bigTitle = currentLyricText.ifBlank { track?.title ?: "Auto Lyrics" }
+                val bigTitle = currentLyricText.ifBlank { track?.title ?: getString(R.string.app_name) }
                 val secondary = when {
                     translatedCurrent.isNotBlank() -> translatedCurrent
                     nextLyricText.isNotBlank() -> nextLyricText
@@ -558,7 +571,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
                 metaBuilder.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, secondary)
             }
             else -> {
-                val displayTitle = track?.title ?: "Auto Lyrics"
+                val displayTitle = track?.title ?: getString(R.string.app_name)
                 val subtitle = if (translatedCurrent.isNotBlank()) {
                     "$currentLyricText\n$translatedCurrent"
                 } else {
@@ -580,6 +593,7 @@ class LyricsBrowserService : MediaBrowserServiceCompat() {
 
         if (aaDisplayMode == DISPLAY_MODE_ART_OVERLAY) {
             val rendered = LyricsBitmapRenderer.render(
+                context = this,
                 state = state,
                 lineIdx = lineIdx,
                 wordIdx = wordIdx,

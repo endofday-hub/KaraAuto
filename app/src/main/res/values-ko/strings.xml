@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KaraAuto</string>
+    <string name="aa_service_label">KaraAuto</string>
+    <string name="app_subtitle_aa">Android Auto 가사</string>
+
+    <!-- Top bar & permissions -->
+    <string name="btn_fullscreen">전체</string>
+    <string name="btn_sync">싱크</string>
+    <string name="cd_settings">설정</string>
+    <string name="btn_grant_permission">알림 접근 권한 허용</string>
+    <string name="status_permission_required">⚠  알림 접근 권한이 필요합니다</string>
+
+    <!-- Settings panel -->
+    <string name="section_phone_lyrics">폰 가사 화면</string>
+    <string name="font_sans">기본</string>
+    <string name="font_serif">명조</string>
+    <string name="font_mono">고정</string>
+    <string name="font_cursive">필기</string>
+
+    <string name="section_aa_mode">Android Auto 표시 모드</string>
+    <string name="aa_mode_art">대형 카드</string>
+    <string name="aa_mode_title">제목 가사</string>
+    <string name="aa_mode_classic">기본형</string>
+    <string name="switch_aa_karaoke">AA 노래방(단어 강조)</string>
+    <string name="switch_aa_header">AA 목록 상단 곡 정보 표시</string>
+    <string name="label_aa_sync">AA 싱크</string>
+
+    <string name="section_providers">가사 소스 (지니 → MXM → LRCLIB)</string>
+    <string name="btn_refetch">다시 찾기</string>
+    <string name="preset_korean_first">한국어 우선</string>
+    <string name="preset_global_first">해외/노래방 우선</string>
+    <string name="provider_genie">지니</string>
+    <string name="provider_mxm">MXM</string>
+    <string name="provider_lrclib">LRCLIB</string>
+    <string name="provider_synclrc">Sync</string>
+
+    <string name="section_secondary_line">보조 줄 (발음 · 번역)</string>
+    <string name="sub_pron_ko">한글 발음</string>
+    <string name="sub_pron_en">영문 발음</string>
+    <string name="sub_translate">의미 번역</string>
+    <string name="sub_off">끄기</string>
+    <string name="label_trans_lang">번역 언어</string>
+    <string name="lang_ko">한국어</string>
+    <string name="lang_en">영어</string>
+
+    <string name="badge_pron_ko">한글발음</string>
+    <string name="badge_pron_en">영문발음</string>
+
+    <!-- Lyrics states -->
+    <string name="main_no_media">노래를 재생하면 여기에 가사가 표시됩니다.\n\nYouTube Music · Apple Music · Spotify 지원\nAndroid Auto에서도 대형 가사로 볼 수 있습니다.</string>
+    <string name="status_loading">가사 불러오는 중…</string>
+    <string name="main_not_found">이 곡의 가사를 찾을 수 없습니다.\n\n설정(⚙)에서 가사 소스 우선순위를 바꾸거나 \'다시 찾기\'를 눌러보세요.</string>
+    <string name="main_error">가사를 불러오지 못했습니다.\n네트워크 연결을 확인해 주세요.</string>
+    <string name="plain_lyrics_header">ℹ 싱크 정보 없는 일반 가사</string>
+    <string name="unknown_artist">알 수 없는 아티스트</string>
+
+    <!-- Scroll & sync controls -->
+    <string name="btn_jump_to_current">↓ 현재 가사로</string>
+    <string name="label_sync_offset">싱크: %1$s</string>
+    <string name="btn_reset">초기화</string>
+    <string name="btn_tap_sync">탭 싱크</string>
+    <string name="tap_sync_prompt_play">싱크 가사 곡을 먼저 재생하세요</string>
+    <string name="tap_sync_step">탭 (%1$d/3)</string>
+    <string name="tap_sync_listen">이 소절 들릴 때 탭:\n\"%1$s\"</string>
+    <string name="tap_sync_done">싱크 완료: %1$s</string>
+    <string name="sync_offset_status">오프셋: %1$s</string>
+
+    <!-- Transport controls -->
+    <string name="btn_prev_track">⏮  이전곡</string>
+    <string name="btn_play">▶  재생</string>
+    <string name="btn_pause">⏸  일시정지</string>
+    <string name="btn_next_track">다음곡  ⏭</string>
+    <string name="perf_btn_prev">⏮ 이전</string>
+    <string name="perf_btn_play">▶ 재생</string>
+    <string name="perf_btn_pause">⏸ 일시정지</string>
+    <string name="perf_btn_next">다음 ⏭</string>
+
+    <!-- Performance mode -->
+    <string name="perf_no_media">노래를 재생하세요</string>
+    <string name="perf_not_found">가사를 찾을 수 없음</string>
+    <string name="perf_error">가사 로딩 오류</string>
+    <string name="perf_tap_hint">화면을 탭하면 컨트롤/닫기 표시</string>
+
+    <!-- Android Auto browse & bitmap strings -->
+    <string name="aa_no_permission">폰에서 알림 접근 권한을 허용해 주세요</string>
+    <string name="aa_waiting">YouTube Music · Apple Music · Spotify 재생 대기 중</string>
+    <string name="aa_no_media_card">재생 중인 곡 없음</string>
+    <string name="aa_not_found">이 곡의 가사를 찾을 수 없습니다</string>
+    <string name="aa_error">가사 로딩 오류 · 네트워크 확인</string>
+    <string name="aa_sync_menu_title">⟳ 가사 싱크</string>
+    <string name="aa_sync_menu_sub">현재 오프셋: %1$s</string>
+    <string name="aa_sync_offset_item">AA 오프셋: %1$s</string>
+    <string name="aa_sync_reset_item">↺ 초기화 (0ms)</string>
+</resources>

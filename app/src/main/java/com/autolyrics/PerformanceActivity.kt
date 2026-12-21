@@ -138,7 +138,11 @@ class PerformanceActivity : AppCompatActivity() {
     }
 
     private fun render(state: LyricsState) {
-        btnPlayPause.text = if (state.isPlaying) "⏸ 일시정지" else "▶ 재생"
+        btnPlayPause.text = if (state.isPlaying) {
+            getString(R.string.perf_btn_pause)
+        } else {
+            getString(R.string.perf_btn_play)
+        }
 
         state.track?.let { track ->
             trackTitle.text = track.title
@@ -167,28 +171,28 @@ class PerformanceActivity : AppCompatActivity() {
             LyricsStatus.NO_MEDIA -> {
                 resetCache()
                 prevLine.text = ""
-                currentLine.text = "노래를 재생하세요"
+                currentLine.text = getString(R.string.perf_no_media)
                 transLine.visibility = View.GONE
                 nextLine.text = ""
             }
             LyricsStatus.LOADING -> {
                 resetCache()
                 prevLine.text = ""
-                currentLine.text = "가사 불러오는 중…"
+                currentLine.text = getString(R.string.status_loading)
                 transLine.visibility = View.GONE
                 nextLine.text = ""
             }
             LyricsStatus.NOT_FOUND -> {
                 resetCache()
                 prevLine.text = ""
-                currentLine.text = "가사를 찾을 수 없음"
+                currentLine.text = getString(R.string.perf_not_found)
                 transLine.visibility = View.GONE
                 nextLine.text = ""
             }
             LyricsStatus.ERROR -> {
                 resetCache()
                 prevLine.text = ""
-                currentLine.text = "가사 로딩 오류"
+                currentLine.text = getString(R.string.perf_error)
                 transLine.visibility = View.GONE
                 nextLine.text = ""
             }

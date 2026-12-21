@@ -1,4 +1,4 @@
-# KaraAuto (Auto Lyrics 한글 개선판)
+# KaraAuto
 
 [English](README.md) | **한국어**
 
@@ -79,7 +79,7 @@ gradle assembleDebug
 
 ### 처음 사용 시 설정
 1. 스마트폰에 APK를 설치합니다.
-2. **Auto Lyrics**를 실행하고 **알림 접근 권한**을 허용합니다.
+2. **KaraAuto**를 실행하고 **알림 접근 권한**을 허용합니다.
 3. 사이드로드 앱을 Android Auto에 표시하려면:
    - **Android Auto** 설정 → **버전**을 10회 연속 탭해 개발자 모드 활성화.
    - **개발자 설정** → **알 수 없는 출처** 활성화.

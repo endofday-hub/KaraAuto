@@ -46,7 +46,7 @@
         <service
             android:name=".auto.LyricsBrowserService"
             android:exported="true"
-            android:label="Lyrics">
+            android:label="@string/aa_service_label">
             <intent-filter>
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
