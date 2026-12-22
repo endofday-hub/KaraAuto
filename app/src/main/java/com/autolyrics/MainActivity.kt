@@ -400,13 +400,17 @@ class MainActivity : AppCompatActivity() {
                     }
 
                     if (state.source.isNotBlank()) {
+                        val compactSource = state.source
+                            .removeSuffix(" (cached)")
+                            .replace(" · Synced", "")
+                            .replace("Musixmatch", "MXM")
                         val subSuffix = when {
                             subtitleMode == LyricsPronunciation.MODE_PRON_KO && state.translatedLines != null -> getString(R.string.badge_pron_ko)
                             subtitleMode == LyricsPronunciation.MODE_PRON_EN && state.translatedLines != null -> getString(R.string.badge_pron_en)
                             subtitleMode == LyricsPronunciation.MODE_TRANSLATE && state.detectedLanguage != null -> "${state.detectedLanguage}→$translationTargetLang"
                             else -> null
                         }
-                        tvSource.text = if (subSuffix != null) "${state.source} · $subSuffix" else state.source
+                        tvSource.text = if (subSuffix != null) "$compactSource · $subSuffix" else compactSource
                         tvSource.visibility = View.VISIBLE
                     } else {
                         tvSource.visibility = View.GONE

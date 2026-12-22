@@ -37,6 +37,16 @@ class MediaListenerService : NotificationListenerService() {
                 sessionsListener,
                 ComponentName(this, MediaListenerService::class.java)
             )
+            // Capture already-posted media notifications (e.g. after app update/rebind)
+            try {
+                activeNotifications?.forEach { sbn ->
+                    if (sbn != null && sbn.packageName != packageName) {
+                        captureMediaNotification(sbn)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed scanning active notifications: ${e.message}")
+            }
             updateSessions()
         } catch (e: SecurityException) {
             Log.w(TAG, "SecurityException registering session listener: ${e.message}")
@@ -89,19 +99,13 @@ class MediaListenerService : NotificationListenerService() {
 
         val actions = notif.actions
         if (!actions.isNullOrEmpty()) {
-            var prev: PendingIntent? = null
-            var playPause: PendingIntent? = null
-            var next: PendingIntent? = null
+            val titles = actions.map { it.title?.toString().orEmpty() }
+            val compactActions = notif.extras?.getIntArray(Notification.EXTRA_COMPACT_ACTIONS)
+            val slots = parseNotificationActionSlots(titles, compactActions)
 
-            for (action in actions) {
-                val pi = action.actionIntent ?: continue
-                val label = action.title?.toString()?.lowercase().orEmpty()
-                when {
-                    NEXT_KEYWORDS.any { label.contains(it) } -> next = pi
-                    PREV_KEYWORDS.any { label.contains(it) } -> prev = pi
-                    PLAY_PAUSE_KEYWORDS.any { label.contains(it) } -> playPause = pi
-                }
-            }
+            var prev = slots.prevIndex?.let { actions.getOrNull(it)?.actionIntent }
+            var playPause = slots.playPauseIndex?.let { actions.getOrNull(it)?.actionIntent }
+            var next = slots.nextIndex?.let { actions.getOrNull(it)?.actionIntent }
 
             // Standard Android MediaStyle layouts when titles are missing/icon-only
             if (prev == null && next == null) {
@@ -121,6 +125,13 @@ class MediaListenerService : NotificationListenerService() {
 
             if (prev != null || playPause != null || next != null) {
                 notificationActions[pkg] = NotificationMediaActions(prev, playPause, next)
+                Log.d(
+                    TAG,
+                    "Captured actions for $pkg: prev=${slots.prevIndex}(${slots.prevIndex?.let { titles.getOrNull(it) }}) " +
+                        "pp=${slots.playPauseIndex}(${slots.playPauseIndex?.let { titles.getOrNull(it) }}) " +
+                        "next=${slots.nextIndex}(${slots.nextIndex?.let { titles.getOrNull(it) }}) " +
+                        "total=${actions.size} compact=${compactActions?.toList()}"
+                )
             }
         }
     }
@@ -168,6 +179,12 @@ class MediaListenerService : NotificationListenerService() {
         val next: PendingIntent?
     )
 
+    data class NotificationActionSlots(
+        val prevIndex: Int? = null,
+        val playPauseIndex: Int? = null,
+        val nextIndex: Int? = null
+    )
+
     companion object {
         private const val TAG = "KaraAutoMedia"
 
@@ -178,9 +195,60 @@ class MediaListenerService : NotificationListenerService() {
         private val notificationActions = ConcurrentHashMap<String, NotificationMediaActions>()
         private val notificationControllers = ConcurrentHashMap<String, MediaController>()
 
-        private val NEXT_KEYWORDS = listOf("next", "다음", "forward", "skip next", "skip_next", "앞으로")
-        private val PREV_KEYWORDS = listOf("prev", "previous", "이전", "back", "rewind", "skip prev", "뒤로")
+        private val NEXT_KEYWORDS = listOf("next", "다음", "다음 항목", "forward", "skip next", "skip_next", "앞으로")
+        private val PREV_KEYWORDS = listOf("prev", "previous", "이전", "이전 항목", "back", "rewind", "skip prev", "skip_previous", "뒤로")
         private val PLAY_PAUSE_KEYWORDS = listOf("play", "pause", "재생", "일시정지", "일시 중지", "중지", "정지")
+        private val EXCLUDED_ACTION_KEYWORDS = listOf(
+            "임의", "자동", "셔플", "shuffle", "autoplay", "auto play", "auto-play",
+            "반복", "repeat", "보관함", "library", "즐겨찾기", "favorite", "좋아요", "like",
+            "스테이션", "station", "라디오", "radio", "배속", "speed", "가사", "lyrics"
+        )
+
+        /**
+         * Resolves which notification action indices correspond to prev / playPause / next.
+         * Inspects compactActions first, skips false-positive controls (e.g. "임의 재생", "자동 재생", "Autoplay"),
+         * and never overwrites a slot once matched.
+         */
+        fun parseNotificationActionSlots(
+            titles: List<String>,
+            compactActions: IntArray? = null
+        ): NotificationActionSlots {
+            var prevIdx: Int? = null
+            var playPauseIdx: Int? = null
+            var nextIdx: Int? = null
+
+            val orderedIndices = LinkedHashSet<Int>()
+            compactActions?.forEach { idx ->
+                if (idx in titles.indices) orderedIndices.add(idx)
+            }
+            for (i in titles.indices) {
+                orderedIndices.add(i)
+            }
+
+            for (i in orderedIndices) {
+                val label = titles[i].trim().lowercase()
+                if (label.isEmpty()) continue
+                if (EXCLUDED_ACTION_KEYWORDS.any { label.contains(it) }) continue
+
+                when {
+                    NEXT_KEYWORDS.any { label.contains(it) } -> {
+                        if (nextIdx == null) nextIdx = i
+                    }
+                    PREV_KEYWORDS.any { label.contains(it) } -> {
+                        if (prevIdx == null) prevIdx = i
+                    }
+                    PLAY_PAUSE_KEYWORDS.any { label.contains(it) } -> {
+                        if (playPauseIdx == null) playPauseIdx = i
+                    }
+                }
+            }
+
+            return NotificationActionSlots(
+                prevIndex = prevIdx,
+                playPauseIndex = playPauseIdx,
+                nextIndex = nextIdx
+            )
+        }
 
         private val IGNORED_HOST_PACKAGES = setOf(
             "com.google.android.projection.gearhead", // Android Auto host mirror session

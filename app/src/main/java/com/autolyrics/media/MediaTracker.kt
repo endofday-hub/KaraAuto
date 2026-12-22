@@ -287,7 +287,15 @@ class MediaTracker private constructor(context: Context) {
                         updateDebug("$source:$label->T1x->T3")
                         schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source, stage = 2)
                     } else {
-                        schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source, stage = 2)
+                        // Immediately try Tier 2 on the target controller (skip empty wait)
+                        val ok = dispatchMediaKey(fresh, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) ||
+                            dispatchMediaKey(fresh, keyCode)
+                        if (ok) {
+                            updateDebug("$source:$label->T1x->T2pp")
+                            schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source, stage = 3)
+                        } else {
+                            updateDebug("$source:$label->T1x->fail")
+                        }
                     }
                 }
                 2 -> {
@@ -298,13 +306,14 @@ class MediaTracker private constructor(context: Context) {
                         updateDebug("$source:$label->T2pp")
                         schedulePlayPauseFallback(pkg, beforeState, keyCode, label, source, stage = 3)
                     } else {
-                        val sysOk = dispatchSystemMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-                        updateDebug("$source:$label->T4pp($sysOk)")
+                        updateDebug("$source:$label->T2pp->fail")
                     }
                 }
                 3 -> {
-                    val sysOk = dispatchSystemMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-                    updateDebug("$source:$label->T4pp($sysOk)")
+                    // Do NOT fire global AudioManager.dispatchMediaKeyEvent when targeting a specific app,
+                    // because Android routes it to whichever other app holds the system media button session.
+                    Log.w(TAG, "$source:$label all targeted tiers exhausted for $pkg")
+                    updateDebug("$source:$label->noresp($pkg)")
                 }
             }
         }, 450L)
@@ -433,25 +442,37 @@ class MediaTracker private constructor(context: Context) {
                 } else if (dispatchMediaKey(fresh, keyCode)) {
                     updateDebug("$source:$actionType->T1x->T2")
                 } else {
-                    val sysOk = dispatchSystemMediaKey(keyCode)
-                    updateDebug("$source:$actionType->T1x->T4($sysOk)")
+                    Log.w(TAG, "$source:skip($actionType) all targeted tiers exhausted for $pkg")
+                    updateDebug("$source:$actionType->noresp($pkg)")
                 }
             }
         }, 650L)
     }
 
     private fun sendNotificationAction(preferredPkg: String?, type: ActionType): Boolean {
-        val (_, actions) = MediaListenerService.getAnyNotificationActions(preferredPkg) ?: return false
+        val pair = if (!preferredPkg.isNullOrBlank()) {
+            MediaListenerService.getNotificationActions(preferredPkg)?.let { preferredPkg to it }
+        } else {
+            MediaListenerService.getAnyNotificationActions(null)
+        } ?: run {
+            Log.d(TAG, "Tier 3 skipped: no notification actions for $preferredPkg")
+            return false
+        }
+        val (pkg, actions) = pair
         val pi = when (type) {
             ActionType.PREV -> actions.prev
             ActionType.PLAY_PAUSE -> actions.playPause
             ActionType.NEXT -> actions.next
-        } ?: return false
+        } ?: run {
+            Log.d(TAG, "Tier 3 skipped: $type action missing for $pkg")
+            return false
+        }
         return try {
             pi.send()
+            Log.d(TAG, "Tier 3 Notification PendingIntent sent ($pkg / $type)")
             true
         } catch (e: Exception) {
-            Log.w(TAG, "Notification PendingIntent send failed: ${e.message}")
+            Log.w(TAG, "Notification PendingIntent send failed ($pkg / $type): ${e.message}")
             false
         }
     }
@@ -473,6 +494,7 @@ class MediaTracker private constructor(context: Context) {
             val up = KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0)
             val downOk = controller.dispatchMediaButtonEvent(down)
             val upOk = controller.dispatchMediaButtonEvent(up)
+            Log.d(TAG, "Tier 2 dispatchMediaButtonEvent(${controller.packageName}, key=$keyCode): down=$downOk up=$upOk")
             downOk || upOk
         } catch (e: Exception) {
             Log.w(TAG, "dispatchMediaButtonEvent failed: ${e.message}")
